@@ -15,9 +15,8 @@ Static files on GitHub Pages. The database, the matching and the admin console a
 
 | What | Where |
 |---|---|
-| Texts of the pages | `scripts/pages.py` and `scripts/guides.py`, then `python3 scripts/pages.py` |
+| Texts of the pages | `scripts/home.py`, `scripts/pages.py` and `scripts/guides.py`, then `python3 scripts/pages.py` |
 | Bangla words on the chat screens | `assets/js/i18n.js` |
-| Colours and home page look | `assets/css/own.css` |
 | Calls, matching, safety tools | Change them in DualStrangers, then `python3 scripts/engine.py /path/to/DualStrangers` |
 
-Colours and logo chosen in the admin console belong to DualStrangers and do not change this site. All other settings, such as maintenance, banned words, photos and the ad between chats, apply to both.
+The design is that of DualStrangers. Colours and all other settings from the admin console, such as maintenance, banned words, photos and the ad between chats, apply to both sites. An uploaded logo does not, because it carries the other name.

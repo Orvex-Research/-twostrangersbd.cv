@@ -23,7 +23,7 @@ export function deep(g1, g2) {
   return [make(a[1], h1), make(b[1], h2)];
 }
 export function applyTheme(value, remember = true) {
-  const [a, g1, g2] = ['#006a4e', '#0b9a6d', '#0f7f9c'], s = document.documentElement.style;
+  const [a, g1, g2] = themeColors(value), s = document.documentElement.style;
   s.setProperty('--accent', a); s.setProperty('--on-accent', luminance(a) > .183 ? '#000' : '#fff'); s.setProperty('--g1', g1); s.setProperty('--g2', g2); const [d1, d2] = deep(g1, g2); s.setProperty('--d1', d1); s.setProperty('--d2', d2);
   if (remember) try { localStorage.setItem('ds-colors', JSON.stringify(['--accent', '--on-accent', '--g1', '--g2', '--d1', '--d2'].map(k => [k, s.getPropertyValue(k)]))); } catch { /* private mode */ } // read by early.js
 }
