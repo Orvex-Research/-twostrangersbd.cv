@@ -35,6 +35,10 @@ CSP="default-src 'none'; script-src 'self' 'inline-speculation-rules' https://ch
 # Google's ad code cannot run under the strict policy. Only the home pages use this one.
 ADCSP="default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https:; style-src 'self' 'unsafe-inline' https:; font-src 'self' https:; img-src 'self' data: blob: https: https://*.supabase.co; media-src 'self' blob: https:; manifest-src 'self'; connect-src 'self' https: https://*.supabase.co wss://*.supabase.co; frame-src https:; form-action 'self'; base-uri 'none'"
 BDG={'en':'/guides/random-video-chat-bangladesh/','bn':'/bn/random-video-chat-bangladesh/'}
+# Another chat service has nearly the same name. Every page says that this is not that site.
+APART=dict(en='This is twostrangersbd.cv, a separate website from twostrangers.bd.',es='Esto es twostrangersbd.cv, un sitio distinto de twostrangers.bd.',pt='Este é o twostrangersbd.cv, um site separado do twostrangers.bd.',fr='Vous êtes sur twostrangersbd.cv, un site distinct de twostrangers.bd.',de='Dies ist twostrangersbd.cv, eine andere Website als twostrangers.bd.',tr='Burası twostrangersbd.cv, twostrangers.bd’den ayrı bir site.',id='Ini twostrangersbd.cv, situs yang terpisah dari twostrangers.bd.',hi='यह twostrangersbd.cv है, जो twostrangers.bd से अलग वेबसाइट है।',bn='এটি twostrangersbd.cv, যা twostrangers.bd থেকে আলাদা একটি ওয়েবসাইট।',ar='هذا موقع twostrangersbd.cv، وهو موقع منفصل عن twostrangers.bd.')
+APARTQ=("Is this the same as twostrangers.bd?","No. This site is twostrangersbd.cv, a separate website, and not the official site of the text chat at twostrangers.bd. Matching, rules, privacy notice and support here apply only to this site.")
+APARTBN=("এটি কি twostrangers.bd?","না। এই সাইটের ঠিকানা twostrangersbd.cv। এটি আলাদা একটি ওয়েবসাইট, twostrangers.bd-এর অফিসিয়াল সাইট নয়। এখানকার নিয়ম, গোপনীয়তা ও সাপোর্ট শুধু এই সাইটের জন্য।")
 LOCALE=dict(en='en_US',es='es_ES',pt='pt_BR',fr='fr_FR',de='de_DE',tr='tr_TR',id='id_ID',hi='hi_IN',bn='bn_BD',ar='ar_AR')
 MOD='@@MODIFIED@@' # becomes the page's own last change
 def page(path,title,desc,js,main='',attrs='',robots='',after='',ld=None,lang='en',alts=False):
@@ -93,7 +97,7 @@ def page(path,title,desc,js,main='',attrs='',robots='',after='',ld=None,lang='en
 <header class="top"><a class="brand" href="{home}">{LOGO}<img src="/brand/logo.png" alt="TwoStrangersBD.cv" height="28" hidden></a>
 <nav aria-label="Main">{nav}</nav><div class="top-end"><span class="online"></span><button class="ghost square bell" type="button" aria-label="Notifications"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path class="line" d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 21h4"/></svg><span class="badge" hidden></span></button><a class="me" href="/profile/" aria-label="Your profile"><span class="avatar" aria-hidden="true">{ic('user')}</span></a></div></header>
 <main id="main">{main}</main>{after}
-<footer class="foot"><div>{LOGO.replace("lg","lf")}<img src="/brand/logo.png" alt="TwoStrangersBD.cv" height="26" loading="lazy" hidden><p>{t['adults']}</p></div>
+<footer class="foot"><div>{LOGO.replace("lg","lf")}<img src="/brand/logo.png" alt="TwoStrangersBD.cv" height="26" loading="lazy" hidden><p>{t['adults']}</p><p>{APART[lang]}</p></div>
 <nav aria-label="{t['explore']}"><h2>{t['explore']}</h2><a href="/video/">{t['video']}</a><a href="/text/">{t['text']}</a></nav>
 <nav aria-label="{t['learn']}"><h2>{t['learn']}</h2>{learn}</nav>
 <nav aria-label="{t['company']}"><h2>{t['company']}</h2>{about_link}<a href="/safety/">{t['safety']}</a><a href="/privacy/">{t['privacy']}</a><a href="/terms/">{t['terms']}</a><a href="/support/">{t['nav_h']}</a></nav>
@@ -147,7 +151,7 @@ def landing(l):
     hello='<div class="hello" aria-hidden="true"><div>'+('<span>Hello</span><span>Hola</span><span>Olá</span><span>Salut</span><span>Hallo</span><span>Merhaba</span><span>Halo</span><span>नमस्ते</span><span>হ্যালো</span><span>مرحبا</span><span>Ciao</span>'*2)+'</div></div>'
     versus="""<section class="band wrap"><h2>A different way to meet people</h2><p class="lead">This is not another dating app. People meet here to talk. Sometimes it becomes a friendship or more, but nobody has to sell themselves first.</p><div class="versus"><table><thead><tr><th></th><th>Two Strangers BD</th><th>A typical dating app</th></tr></thead><tbody>
 <tr><th>To get started</th><td>A name, your age and your gender</td><td>An account, photos and a written profile</td></tr><tr><th>First conversation</th><td>As soon as someone is free</td><td>After you both like each other’s profile</td></tr><tr><th>Who you meet</th><td>Someone at random: men, women or anyone</td><td>People you choose from profiles</td></tr><tr><th>What stays behind</th><td>No chat history</td><td>Matches and messages in your account</td></tr><tr><th>Best for</th><td>Talking to someone new right now</td><td>Looking for a partner near you</td></tr></tbody></table></div><p><a href="/meet-new-people/">More about meeting people without an app</a></p></section>""" if l=='en' else ''
-    qs=[(h(f'q{n}'),h(f'r{n}')) for n in range(1,5)]+(HOMEQ if l=='en' else [])
+    qs=[(h(f'q{n}'),h(f'r{n}')) for n in range(1,5)]+(HOMEQ+[APARTQ] if l=='en' else [APARTBN] if l=='bn' else [])
     body=f"""<div class="landing">
 <section class="hero"><div class="wrap"><div><h1>{h('h1')}</h1><p class="lead">{h('lead')}</p><div class="row"><a class="button big white" href="/video/">{h('video')}</a><a class="button big clear" href="/text/">{h('text')}</a></div><small>{h('small')}{' '+h('note') if h('note') else ''}</small></div>{app}</div></section>
 <ul class="facts wrap">{''.join(f"<li><strong>{h(f'f{n}')}</strong><span>{h(f'f{n}s')}</span></li>" for n in range(1,5))}</ul>
@@ -193,6 +197,7 @@ for l,a in ALTS.items():
     page(u[1:]+'index.html',a['title'],a['desc'],'doc',f"""<article class="doc"><h1>{a['h1']}</h1><p class="lead">{a['lead']}</p><p class="row"><a class="button primary" href="/video/">{T[l]['video']}</a><a class="button" href="/text/">{T[l]['text']}</a></p><p><small>{T[l]['small']} {T[l]['note']}</small></p>
 <h2>{a['why']}</h2><ul>{''.join(f"<li>{a[f'b{n}']}</li>" for n in range(1,5))}</ul><h2>{a['other']}</h2><ul>{''.join(f"<li>{a[f'o{n}']}</li>" for n in range(1,4))}</ul><p><a href="/{l}/">Two Strangers BD</a></p><h2>{T[l]['fh']}</h2>{faq(q)}</article>""",lang=l,alts=OALT,ld={"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","name":a['link'],"itemListElement":[{"@type":"ListItem","position":1,"name":"Two Strangers BD","item":f"{BASE}/{l}/"},{"@type":"ListItem","position":2,"name":a['link'],"item":BASE+u}]},{**faqld(q),"inLanguage":l}]})
 AQ=[("What is Two Strangers BD?","Two Strangers BD (twostrangersbd.cv) is a free website that introduces two adults at random for a one-to-one video or text chat. It needs no account and runs in the browser."),
+APARTQ,
 ("Is Two Strangers BD the same as Twin Strangers?","No. Twin Strangers looks for people who look alike. Two Strangers BD connects two strangers for a conversation and does not compare faces."),
 ("Is Two Strangers BD legitimate?","It is a working service that you can try without giving an email address, phone number or payment. Like every site of this kind it cannot check who the other person is, so read the safety guidelines first."),
 ("How does Two Strangers BD make money?","It has no subscriptions and no paid features. It may show an ad on the home page or between two chats, never during a chat.")]
@@ -315,7 +320,7 @@ w('llms.txt',f'''# Two Strangers BD
 - Video, voice and text go directly between the two devices (WebRTC). The server stores no chats.
 - People can ask to meet men, women or anyone. Matching is otherwise random and worldwide.
 - It cannot verify identity or age, and it is new, so there can be a wait at quiet hours.
-- It is independent of OmeTV, Omegle and Twin Strangers.
+- It is a separate website from twostrangers.bd, and not that service's official site. It is also independent of OmeTV, Omegle and Twin Strangers.
 
 ## Pages
 

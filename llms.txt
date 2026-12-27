@@ -5,7 +5,7 @@
 - Video, voice and text go directly between the two devices (WebRTC). The server stores no chats.
 - People can ask to meet men, women or anyone. Matching is otherwise random and worldwide.
 - It cannot verify identity or age, and it is new, so there can be a wait at quiet hours.
-- It is independent of OmeTV, Omegle and Twin Strangers.
+- It is a separate website from twostrangers.bd, and not that service's official site. It is also independent of OmeTV, Omegle and Twin Strangers.
 
 ## Pages
 
