@@ -1,7 +1,7 @@
 // Google Analytics: page views and a few anonymous counts. It never receives names, IDs,
 // messages or anything about whom someone meets. In Europe it waits for the visitor's yes.
 import { h } from './lib.js';
-const ID = 'G-2213J1TRBK', KEY = 'ds-analytics', live = /(^|\.)twostrangersbd\.cv$/.test(location.hostname);
+const ID = 'G-E9L4M73SDB', KEY = 'ds-analytics', live = /(^|\.)twostrangersbd\.cv$/.test(location.hostname);
 const EUROPE = ['AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR', 'DE', 'GR', 'HU', 'IE', 'IT', 'LV', 'LT', 'LU', 'MT', 'NL', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE', 'IS', 'LI', 'NO', 'GB', 'CH'];
 const OFF = { ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' }, read = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
 window.dataLayer = window.dataLayer || [];
