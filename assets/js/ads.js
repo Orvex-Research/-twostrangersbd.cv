@@ -6,7 +6,7 @@ const box = document.querySelector('.ad');
 const ready = new Promise(ok => document.readyState === 'complete' ? ok() : addEventListener('load', ok, { once: true })).then(() => new Promise(ok => setTimeout(ok, 2500)));
 let asked; const google = () => { if (asked) return; asked = true; const s = document.createElement('script'); s.async = true; s.crossOrigin = 'anonymous'; s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + box.dataset.client; document.head.append(s); };
 let europe = true; try { europe = /^(Europe|Atlantic\/(Canary|Madeira|Azores|Reykjavik|Faroe))/.test(Intl.DateTimeFormat().resolvedOptions().timeZone); } catch { /* unknown: no ad */ }
-if (box && !europe) ready.then(google);
+if (box) ready.then(google);
 // Staff switch it on and give the ad unit's number in the admin console, under Ads.
 const set = box && !europe ? (await boot().catch(() => null))?.settings : null, slot = String(set?.adsense_slot ?? '').trim();
 if (set?.adsense_home && /^\d{8,12}$/.test(slot)) {

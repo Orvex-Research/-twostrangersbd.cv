@@ -7,7 +7,7 @@ Audit date: 27 December 2026. Pages are generated: edit `scripts/pages/`, then r
 | Problem | State |
 |---|---|
 | `http://twostrangersbd.cv/` answers 200 instead of redirecting to HTTPS. A script moves visitors, but search engines and link checkers see two versions. `http://www` also leads to plain HTTP | **Open: Cloudflare setting**, see below |
-| AdSense script in the `<head>` of every home page: Lighthouse 72, largest paint 4.9 s. With the script blocked, the same live page scored 92 and 3.3 s | Fixed: loads after the page is ready, and not at all in Europe |
+| AdSense script in the `<head>` of every home page: Lighthouse 72, largest paint 4.9 s. With the script blocked, the same live page scored 92 and 3.3 s | Fixed: AdSense stays on, everywhere as before, but loads after the page is ready |
 | `robots.txt` blocked `/admin/` and `/profile/`, so search engines could not see their `noindex`. Every page links to `/profile/` | Fixed |
 | `/video/`, `/text/` and `/support/` had no H1 and almost no text until JavaScript had run | Fixed |
 | Titles of `/video/` and `/text/` promised Bangladesh, which the pages never mentioned | Fixed: Bangladesh has its own guide |
@@ -31,7 +31,8 @@ One page per intent, so that pages do not compete with each other.
 | `/video/` | free random video chat, one on one | video chat with strangers, start random video chat |
 | `/text/` | random text chat with strangers | free text chat, chat without a camera |
 | `/guides/random-video-chat-bangladesh/` | random video chat Bangladesh | stranger chat Bangladesh, video chat Bangladesh |
-| `/bn/` | র‍্যান্ডম ভিডিও চ্যাট (Bangla) | অপরিচিতদের সাথে চ্যাট |
+| `/bn/` | অপরিচিতদের সাথে র‍্যান্ডম ভিডিও চ্যাট | টেক্সট চ্যাট |
+| `/bn/random-video-chat-bangladesh/` | বাংলাদেশে র‍্যান্ডম ভিডিও চ্যাট | ডেটা খরচ, নিরাপত্তা, সাহায্য |
 | `/guides/video-chat-vs-text-chat/` | video chat vs text chat | |
 | `/meet-new-people/` | meet new people online | without a dating app |
 | `/talk-to-strangers/` | how to talk to strangers online | conversation starters |
@@ -74,7 +75,7 @@ If a TURN relay is switched on, encrypted video passes through that relay. The p
 
 1. Open https://search.google.com/search-console, **Add property → Domain**, enter `twostrangersbd.cv`.
 2. Copy the `google-site-verification=…` text. In Cloudflare: **DNS → Add record**, type `TXT`, name `@`, paste it, save. Back in Search Console press **Verify**. This can take from minutes to a day. Keep the record.
-3. **Sitemaps:** submit `https://twostrangersbd.cv/sitemap.xml`. It should show "Success" and 41 pages.
+3. **Sitemaps:** submit `https://twostrangersbd.cv/sitemap.xml`. It should show "Success" and 42 pages.
 4. **URL inspection:** enter the home page, press **Test live URL**, and check that the page can be indexed and the screenshot looks right.
 5. Press **Request indexing** for `/`, `/video/`, `/text/`, `/bn/` and the Bangladesh guide. There is a small daily limit. The sitemap covers the rest.
 6. Weekly: **Pages** (why pages are not indexed), **Performance** (queries with many impressions and few clicks need a better title), **Core Web Vitals** (needs weeks of visitors).
