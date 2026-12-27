@@ -1,4 +1,4 @@
-/* Small additions for Bangla and the language button. Everything else is site.css, the same design as DualStrangers. */
+/* Small additions for Bangla letters. Everything else is site.css, the same design as DualStrangers. */
 :lang(bn) body, body:lang(bn) { font-family: 'Hind Siliguri', 'Noto Sans Bengali', 'Nirmala UI', 'Kohinoor Bangla', 'Bangla Sangam MN', Inter, system-ui, sans-serif; } :lang(bn) :is(h1, h2, h3, p, a, button, span, strong, summary, li, label, td, th) { letter-spacing: 0; } :lang(bn) .hero h1 { line-height: 1.18; } :lang(bn) .doc h1 { line-height: 1.22; }
-.logo b i { font-style: normal; opacity: .72; margin-left: .12em; } .lang { color: #e9e8f6; text-decoration: none; font-size: .88rem; font-weight: 600; padding: .35rem .75rem; border-radius: 99px; background: rgb(255 255 255 / .1); white-space: nowrap; transition: background .25s; } .lang:hover { background: rgb(255 255 255 / .2); }
-@media (max-width: 899px) { .lang { padding: .3rem .6rem; font-size: .8rem; } } @media (max-width: 420px) { .room-page .logo b { font-size: .95rem; } .room-page .lang { display: none; } }
+.logo b i { font-style: normal; opacity: .72; margin-left: .12em; }
+@media (max-width: 420px) { .room-page .logo b { font-size: .95rem; } }

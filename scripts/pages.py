@@ -67,12 +67,13 @@ def page(l,path,title,desc,js,main='',attrs='',after='',ld=None,both=True,index=
 <body{attrs}>
 <a class="skip" href="#main">{t['skip']}</a>
 <header class="top"><a class="brand" href="{b}/">{logo(1)}</a>
-<nav aria-label="{NAME}">{nav}</nav><div class="top-end"><a class="lang" href="{other}" lang="{o}" hreflang="{o}">{t['other']}</a><span class="online"></span><button class="ghost square bell" type="button" aria-label="{t['bell']}"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path class="line" d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 21h4"/></svg><span class="badge" hidden></span></button><a class="me" href="{b}/profile/" aria-label="{t['prof']}"><span class="avatar" aria-hidden="true">{ic('user')}</span></a></div></header>
+<nav aria-label="{NAME}">{nav}</nav><div class="top-end"><span class="online"></span><button class="ghost square bell" type="button" aria-label="{t['bell']}"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path class="line" d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 21h4"/></svg><span class="badge" hidden></span></button><a class="me" href="{b}/profile/" aria-label="{t['prof']}"><span class="avatar" aria-hidden="true">{ic('user')}</span></a></div></header>
 <main id="main">{main}</main>{after}
 <footer class="foot"><div>{logo(2)}<p>{t['adult']}</p></div>
 <nav aria-label="{t['talk']}"><h2>{t['talk']}</h2><a href="{b}/video/">{t['vc']}</a><a href="{b}/text/">{t['tc']}</a></nav>
 <nav aria-label="{t['learn']}"><h2>{t['learn']}</h2><a href="{b}/guides/">{t['guides']}</a>{links}</nav>
-<nav aria-label="{NAME}"><h2>{NAME}</h2><a href="{b}/about/">{t['about']}</a><a href="{b}/safety/">{t['saf']}</a><a href="{b}/privacy/">{t['priv']}</a><a href="{b}/terms/">{t['terms']}</a><a href="{b}/support/">{t['help']}</a></nav></footer>
+<nav aria-label="{NAME}"><h2>{NAME}</h2><a href="{b}/about/">{t['about']}</a><a href="{b}/safety/">{t['saf']}</a><a href="{b}/privacy/">{t['priv']}</a><a href="{b}/terms/">{t['terms']}</a><a href="{b}/support/">{t['help']}</a></nav>
+<nav class="langs" aria-label="Languages"><a href="{'/'+path if both else '/'}" lang="bn" hreflang="bn">বাংলা</a><a href="{'/en/'+path if both else '/en/'}" lang="en" hreflang="en">English</a></nav></footer>
 <noscript><p>{t['js']}</p></noscript>
 </body>
 </html>
