@@ -1,4 +1,4 @@
-/* DualStrangers public site. System type, black canvas, translucent bars, solid symbols. */
+/* Two Strangers BD public site. System type, black canvas, translucent bars, solid symbols. */
 @font-face { font-family: Inter; src: url(/assets/fonts/inter.woff2) format('woff2'); font-weight: 100 900; font-display: swap; }
 @property --accent { syntax: '<color>'; inherits: true; initial-value: #0071e3; } @property --g1 { syntax: '<color>'; inherits: true; initial-value: #0a6cff; } @property --g2 { syntax: '<color>'; inherits: true; initial-value: #a742f0; }
 /* --d1 and --d2: deep versions of the theme's two colours, worked out in theme.js, for white text */
@@ -202,3 +202,6 @@ button, .button { transition: background .25s ease, color .25s ease, transform .
 /* Phones: name and count share the bar without touching */
 .segments .four { grid-template-columns: repeat(4, 1fr); } @media (max-width: 899px) { .brand { min-width: 0; } .logo { font-size: 1.08rem; gap: .45rem; } .logo svg { width: 27px; height: 27px; } .top-end { gap: .38rem; } .room-page .online { flex: none; } } @media (max-width: 420px) { .segments .four { grid-template-columns: 1.15fr .85fr 1.1fr .9fr; } .segments .four span { padding-inline: .2rem; font-size: .92rem; } } @media (max-width: 340px) { .segments .four { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 420px) { .online.many span { display: none; } }
+
+/* The name is longer than the original one, so it is a little smaller on phones */
+@media (max-width: 899px) { .logo { font-size: 1rem; gap: .4rem; white-space: nowrap; } } @media (max-width: 400px) { .room-page .logo { font-size: .9rem; } .room-page .logo svg { width: 24px; height: 24px; } .room-page .online span { display: none; } }

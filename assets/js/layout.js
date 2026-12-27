@@ -3,9 +3,7 @@ import { h, fill, icon, $, toast, dialog, field, select, act, toError, when, num
 import { applyTheme } from './theme.js';
 import { startAnalytics } from './analytics.js';
 import { startMotion } from './motion.js';
-import './i18n.js';
 import { sb, state, on, boot, enter, hasSession, rpc, setMe, avatarUrl, uploadAvatar, removeAvatar, refreshBadges } from './api.js';
-const LANG_BASE = document.documentElement.lang === 'en' ? '/en' : '';
 
 export const mark = () => h('span.mark', { 'aria-hidden': 'true' }, h('i'), h('i'));
 
@@ -25,13 +23,13 @@ export async function page({ identity = false, footer = true, render } = {}) {
   on('badges', b => {
     const n = b.notifications + b.support, dot = $('.badge', bell); dot.hidden = !n; dot.textContent = n;
     if (b.invite) supportInvite(b.invite);
-    if (b.support_video && here !== (LANG_BASE + '/support/')) supportBanner('video', 'An official Two Strangers BD admin has invited you to a video support call.', [h('a.button.primary', { href: (LANG_BASE + '/support/') }, 'Open support')]);
+    if (b.support_video && here !== '/support/') supportBanner('video', 'An official Two Strangers BD admin has invited you to a video support call.', [h('a.button.primary', { href: '/support/' }, 'Open support')]);
   });
   on('support_invite', supportInvite);
   on('notification', n => { toast(n.title); refreshBadges(); });
   on('support', () => refreshBadges());
   on('account_deleted', () => location.reload());
-  on('account', a => { if (a.status === 'ip') location.reload(); else if (a.status !== 'active') location.href = (LANG_BASE + '/profile/'); });
+  on('account', a => { if (a.status === 'ip') location.reload(); else if (a.status !== 'active') location.href = '/profile/'; });
 
   const main = $('#main'); startAnalytics(); startMotion();
   // A colour changed in the admin console reaches open pages by itself, and fades in.
@@ -44,14 +42,14 @@ export async function page({ identity = false, footer = true, render } = {}) {
     if (b.blocked) throw new AppError(b.why === 'ip' ? 'IP_BLOCKED' : 'COUNTRY_BLOCKED');
     applyTheme(b.settings.theme);
     // A picture changed since the last publish is shown straight away.
-    for (const [k, el, attr] of [['logo', $('.brand img'), 'src'], ['icon', $('link[rel=icon][type]'), 'href']]) if (false) { if (k === 'logo') document.querySelectorAll('.brand img, .foot img').forEach(i => { i.hidden = false; i.previousElementSibling.hidden = true; }); el[attr] = `${sb.storage.from('branding').getPublicUrl(k + '.png').data.publicUrl}?v=${b.brand[k]}`; }
+    for (const [k, el, attr] of [['logo', $('.brand img'), 'src'], ['icon', $('link[rel=icon][type]'), 'href']]) if (k !== 'logo' && b.brand?.[k] && el) { if (k === 'logo') document.querySelectorAll('.brand img, .foot img').forEach(i => { i.hidden = false; i.previousElementSibling.hidden = true; }); el[attr] = `${sb.storage.from('branding').getPublicUrl(k + '.png').data.publicUrl}?v=${b.brand[k]}`; }
     if (b.online > 0 && b.online >= (b.settings.online_min ?? 1)) { online.classList.add('ready'); online.replaceChildren(num(b.online), h('span', ' online')); online.title = `${num(b.online)} online`; if (b.online > 999) online.classList.add('many'); }
     if (b.settings.maintenance_mode) toast('We are doing maintenance. Matching is paused.');
     if (identity || await hasSession()) await enter(!!identity);
     // Moving to another page, unlike reloading, ends a chat.
     try { const k = JSON.parse(sessionStorage.getItem('ds-resume')); if (k && k.path !== here) { sessionStorage.removeItem('ds-resume'); if (state.me) rpc('leave_session', { p_session: k.session, p_reason: 'end' }).catch(() => {}); } } catch { /* storage is off */ }
     if (identity !== 'any' && identity && state.me.status !== 'active') return void fill(main, notice(state.me.status === 'banned' ? 'This account is banned' : 'This account is suspended',
-      [state.me.status_reason, state.me.suspended_until && `It will be active again ${when(state.me.suspended_until)}.`].filter(Boolean).join(' '), h('a.button.primary', { href: (LANG_BASE + '/support/') }, 'Contact support')));
+      [state.me.status_reason, state.me.suspended_until && `It will be active again ${when(state.me.suspended_until)}.`].filter(Boolean).join(' '), h('a.button.primary', { href: '/support/' }, 'Contact support')));
     if (state.me && b.settings.collect_battery && navigator.getBattery) navigator.getBattery().then(x => { const send = () => rpc('set_battery', { p_level: Math.round(x.level * 100) }).catch(() => {}); send(); x.addEventListener('levelchange', send); });
     await render?.(main);
   } catch (e) {
@@ -73,7 +71,7 @@ function supportInvite(r) {
   const answer = yes => act(async () => {
     const { conversation_id } = await rpc('support_respond', { p_request: r.id, p_accept: yes }); b?.remove();
     if (!yes) return toast('Invitation declined.');
-    const url = `${LANG_BASE}/support/?c=${conversation_id}`;
+    const url = `/support/?c=${conversation_id}`;
     if (document.body.dataset.busy) window.open(url, '_blank', 'noopener'); else location.href = url;
   });
   const b = supportBanner('invite', `${r.kind === 'video' ? 'Our team invites you to a video call. You will see a staff member and they will see you, once you turn on your camera.' : 'Our team invites you to a text chat.'} “${r.message}”`, [h('button.primary', { type: 'button', onclick: answer(true) }, 'Accept'), h('button.ghost', { type: 'button', onclick: answer(false) }, 'Decline')]);
@@ -94,12 +92,12 @@ export function profileForm({ first = false, onsaved }) {
   draw();
   return h('form.form', { onsubmit: act(async () => {
     const r = await rpc('update_profile', { p_name: name.value, p_gender: gender.value, p_age: age.valueAsNumber || null, p_bio: bio.value, p_adult: adult.checked });
-    if (r.underage) { location.href = (LANG_BASE + '/profile/'); return; }
+    if (r.underage) { location.href = '/profile/'; return; }
     setMe(r.profile); onsaved?.();
   }) }, !first && photo,
     field('Display name', name), h('div.two', field('Gender', gender, first && 'Used for matching.'), field('Age', age)),
     field('Short bio', bio, 'Optional. Shown to the people you meet.'),
-    first && h('label.check', adult, h('span', 'I am 18 or older, and I agree to the ', h('a', { href: (LANG_BASE + '/terms/'), target: '_blank' }, 'terms'), ', ', h('a', { href: (LANG_BASE + '/privacy/'), target: '_blank' }, 'privacy notice'), ' and ', h('a', { href: (LANG_BASE + '/safety/'), target: '_blank' }, 'safety guidelines'), '.')),
+    first && h('label.check', adult, h('span', 'I am 18 or older, and I agree to the ', h('a', { href: '/terms/', target: '_blank' }, 'terms'), ', ', h('a', { href: '/privacy/', target: '_blank' }, 'privacy notice'), ' and ', h('a', { href: '/safety/', target: '_blank' }, 'safety guidelines'), '.')),
     h('button.primary', { type: 'submit' }, first ? 'Continue' : 'Save profile'));
 }
 export const ensureProfile = () => state.me.onboarded ? Promise.resolve(true) : new Promise(res => {

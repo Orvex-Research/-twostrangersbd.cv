@@ -1,15 +1,28 @@
 # Two Strangers BD
 
-> A free random video and text chat for adults, in Bangla and English, made for Bangladesh and open worldwide. No sign-up, no app, nothing recorded. Run by the team of DualStrangers (dualstrangers.cv); visitors of both sites meet in the same pool.
+> Two Strangers BD (twostrangersbd.cv) is a free website that introduces two adults at random for a one-to-one video or text chat. No account, no app, nothing stored. Launched in December 2026. For adults aged 18 and over.
 
-- [Bangla home](https://twostrangersbd.cv/)
-- [English home](https://twostrangersbd.cv/en/)
-- [About](https://twostrangersbd.cv/en/about/)
-- [Safety](https://twostrangersbd.cv/en/safety/)
-- [Talking to someone from Bangladesh](https://twostrangersbd.cv/en/guides/talk-to-people-from-bangladesh/): Time zone, topics that work, and small manners that matter.
-- [25 Bangla phrases that make people smile](https://twostrangersbd.cv/en/guides/first-bangla-phrases/): Say one of these and watch the other face light up.
-- [ভিডিও কলের রেকর্ড দিয়ে কেউ ভয় দেখালে](https://twostrangersbd.cv/guides/video-call-blackmail/): টাকা দেবেন না। প্রমাণ রাখুন। একা থাকবেন না।
-- [কী বলব? অচেনা মানুষের জন্য ৩০টি প্রশ্ন](https://twostrangersbd.cv/guides/how-to-start-talking/): সালামের পর যে নীরবতা নামে, সেটা ভাঙার জন্য।
-- [ক্যামেরা বা মাইক কাজ না করলে](https://twostrangersbd.cv/guides/camera-mic-not-working/): ফেসবুক থেকে লিংক খুললে প্রায়ই এই সমস্যা হয়।
-- [ইংরেজি পারি, কিন্তু মুখে আসে না?](https://twostrangersbd.cv/guides/practice-english-by-talking/): ১৫ মিনিটের একটা রুটিন, আর আটকে গেলে বলার বাক্য।
-- [OmeTV-এর মতো, তবে বাংলায়](https://twostrangersbd.cv/guides/ometv-alternative/): কোথায় আমরা ভালো, আর কোথায় OmeTV।
+- Video, voice and text go directly between the two devices (WebRTC). The server stores no chats.
+- People can ask to meet men, women or anyone. Matching is otherwise random and worldwide.
+- It cannot verify identity or age, and it is new, so there can be a wait at quiet hours.
+- It is independent of OmeTV, Omegle and Twin Strangers.
+
+## Pages
+
+- [About Two Strangers BD](https://twostrangersbd.cv/about/): facts, matching, moderation and limits
+- [Random video chat](https://twostrangersbd.cv/video/)
+- [Random text chat](https://twostrangersbd.cv/text/)
+- [Alternatives compared](https://twostrangersbd.cv/alternatives/): Two Strangers BD, OmeTV, Emerald Chat and Omegle, with sources
+- [OmeTV alternative](https://twostrangersbd.cv/ometv-alternative/)
+- [Omegle alternative](https://twostrangersbd.cv/omegle-alternative/)
+- [Meet new people without a dating app](https://twostrangersbd.cv/meet-new-people/)
+- [How to talk to strangers](https://twostrangersbd.cv/talk-to-strangers/)
+- [Scams in random chats, and how to step around them](https://twostrangersbd.cv/guides/stay-safe-from-scams/): Sextortion, romance and investment tricks, and what to do if it happens to you.
+- [Camera or microphone not working? Try these in order](https://twostrangersbd.cv/guides/camera-or-microphone-not-working/): A short checklist for phones and computers, from the quick fix to the rare one.
+- [Look and sound good on video with what you already own](https://twostrangersbd.cv/guides/look-and-sound-good-on-video/): Light, height, distance and sound. Ten minutes of moving things around.
+- [60 questions to ask someone you have just met](https://twostrangersbd.cv/guides/questions-to-ask/): Sorted by mood: easy, curious, silly and a little deeper.
+- [Practise a language with people you have never met](https://twostrangersbd.cv/guides/practice-a-language/): A 15-minute plan, rescue phrases, and how to ask for corrections.
+- [Nervous before a video chat? Here is the first minute](https://twostrangersbd.cv/guides/nervous-before-a-video-chat/): For shy people: small steps, exact sentences and kind ways to leave.
+- [How two browsers find each other, in plain words](https://twostrangersbd.cv/guides/how-video-calls-connect/): Peer-to-peer explained: matching, IP addresses, and failed calls.
+- [Safety guidelines](https://twostrangersbd.cv/safety/)
+- [Privacy notice](https://twostrangersbd.cv/privacy/)
