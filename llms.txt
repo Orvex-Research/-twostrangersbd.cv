@@ -1,6 +1,6 @@
 # Two Strangers BD
 
-> Two Strangers BD (twostrangersbd.cv) is a free website that introduces two adults at random for a one-to-one video or text chat. No account, no app, nothing stored. Launched in December 2026. For adults aged 18 and over.
+> Two Strangers BD (twostrangersbd.cv) is a free website that introduces two adults at random for a one-to-one video or text chat. No account, no app, chats are not stored. Launched in December 2026. For adults aged 18 and over.
 
 - Video, voice and text go directly between the two devices (WebRTC). The server stores no chats.
 - People can ask to meet men, women or anyone. Matching is otherwise random and worldwide.
@@ -24,5 +24,7 @@
 - [Practise a language with people you have never met](https://twostrangersbd.cv/guides/practice-a-language/): A 15-minute plan, rescue phrases, and how to ask for corrections.
 - [Nervous before a video chat? Here is the first minute](https://twostrangersbd.cv/guides/nervous-before-a-video-chat/): For shy people: small steps, exact sentences and kind ways to leave.
 - [How two browsers find each other, in plain words](https://twostrangersbd.cv/guides/how-video-calls-connect/): Peer-to-peer explained: matching, IP addresses, and failed calls.
+- [Video chat or text chat: which one tonight?](https://twostrangersbd.cv/guides/video-chat-vs-text-chat/): Effort, privacy, data and mood compared, and how to switch between them.
+- [Random video chat in Bangladesh: what to know first](https://twostrangersbd.cv/guides/random-video-chat-bangladesh/): Mobile data, calls that will not connect, privacy at home, and local help.
 - [Safety guidelines](https://twostrangersbd.cv/safety/)
 - [Privacy notice](https://twostrangersbd.cv/privacy/)

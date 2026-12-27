@@ -19,4 +19,6 @@ Never run SQL files of the DualStrangers repository here, or this one there.
 3. **DNS:** A records for `@` to `185.199.108.153`, `185.199.109.153`, `185.199.110.153` and `185.199.111.153`, and a CNAME `www` to `orvex-research.github.io`.
 4. **Actions → Publish website → Run workflow.**
 
+SEO audit, keyword map and Search Console steps: [`docs/SEO.md`](docs/SEO.md).
+
 The admin console is at https://twostrangersbd.cv/admin/. Texts are in `scripts/pages/`. After a change, run `python3 scripts/pages/pages.py` and commit.

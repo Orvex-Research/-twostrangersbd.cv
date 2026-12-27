@@ -1,10 +1,10 @@
 # order of keys
 K="title desc h1 lead video text small m1 m2 m3 m4 f1 f1s f2 f2s f3 f3s f4 f4s h2 a at b bt c ct cv anyone men women start n n1 n1t n2 n2t n3 n3t fh q1 r1 q2 r2 q3 r3 q4 r4 end endt share copied note nav_v nav_t nav_s nav_h explore learn company safety privacy terms adults".split()
 RAW={
-'en':"""Two Strangers BD: Random Video Chat Bangladesh, No Sign-Up
-Two Strangers BD is a free random video and text chat from Bangladesh, open to the whole world. No account, nothing recorded. For adults 18 and over.
-Random video chat that starts in one tap
-Meet someone new face to face, or by text, anywhere in the world. No account to create. If it does not click, press Next.
+'en':"""Random Video Chat with Strangers Online | Two Strangers BD
+Meet strangers through free random video chat and text chat. No sign-up required. Connect with new people online on Two Strangers BD. Adults 18+ only.
+Random video chat with strangers online
+Meet someone new face to face or through text, from Bangladesh to anywhere in the world. No account to create. If it does not click, press Next.
 Start video chat
 Start text chat
 Free. For adults 18 and over.
@@ -20,26 +20,26 @@ Nothing recorded
 Video goes device to device
 18 and over
 Adults only, with real rules
-Two strangers, one conversation
-Face to face in seconds
+Meet someone new in one tap
+Random video chat anywhere
 Press Start and we introduce you to someone who is online now. Your video and voice go straight between the two of you, encrypted.
-Rather type? It disappears
+Prefer text? Start a random text chat
 Text chat needs no camera. We never store a message, and the page is clean again when you meet the next person.
-You decide who you meet
+Choose who you meet
 Ask for men, women or anyone. Skip someone and we look for somebody else first. Block them and you never meet again.
 Hey, what are you listening to?
 Anyone
 Men
 Women
 Start
-Safe enough to say hello
+Your safety comes first
 Leave in one tap
 Next, Block and Report stay on screen during every call.
 People read the reports
 Moderators review them. Accounts reported by several people are paused right away.
 Nobody joins in secret
 Our staff can enter a chat only if you both agree, and you always see who they are.
-Questions, answered
+Frequently asked questions
 Do I need an account?
 No. Choose a name, your age and your gender, and you can start. There is no email, phone number or password.
 Is Two Strangers BD free?
@@ -48,7 +48,7 @@ Is my chat or video saved?
 No. Video, voice and text go directly between the two devices and are not stored on our servers. The other person could still record their own screen.
 Does it work on my phone?
 Yes. It runs in the browser on phones and computers. There is nothing to install.
-Someone is out there
+Start a conversation today
 Say hello now, or bring a friend and find out who each of you meets.
 Invite a friend
 Link copied
@@ -574,7 +574,7 @@ for l,r in RAW.items():
     v=r.split('\n'); assert len(v)==len(K),(l,len(v),len(K)); T[l]=dict(zip(K,v))
 
 # Home page carousel: heading, then six cards of (title, line)
-TALKS={'en': ('What will you talk about?', ['Practice a language', 'Ten minutes with a real person beats any exercise.'], ['Late-night company', 'Somewhere, it is always someone’s evening.'], ['Swap music', 'Trade one song each.'], ['Settle a debate', 'Pineapple on pizza: yes or no?'], ['Look into a kitchen', 'Ask what is for dinner tonight.'], ['Just say hi', 'It is allowed to be short.']),
+TALKS={'en': ('What can you talk about?', ['Practice a language', 'Ten minutes with a real person beats any exercise.'], ['Late-night company', 'Somewhere, it is always someone’s evening.'], ['Swap music', 'Trade one song each.'], ['Settle a debate', 'Pineapple on pizza: yes or no?'], ['Look into a kitchen', 'Ask what is for dinner tonight.'], ['Just say hi', 'It is allowed to be short.']),
 'es': ('¿De qué vais a hablar?', ['Practica un idioma', 'Diez minutos con una persona real valen más que cualquier ejercicio.'], ['Compañía nocturna', 'En algún lugar siempre es de noche.'], ['Intercambia música', 'Una canción cada uno.'], ['Resuelve un debate', '¿Piña en la pizza, sí o no?'], ['Asómate a otra cocina', 'Pregunta qué hay de cenar.'], ['Di hola y ya', 'Puede ser breve.']),
 'pt': ('Sobre o que vocês vão falar?', ['Pratique um idioma', 'Dez minutos com uma pessoa real valem mais que qualquer exercício.'], ['Companhia de madrugada', 'Em algum lugar sempre é noite.'], ['Troque músicas', 'Uma música de cada um.'], ['Resolva um debate', 'Abacaxi na pizza: sim ou não?'], ['Espie outra cozinha', 'Pergunte o que tem para jantar.'], ['Só diga oi', 'Pode ser rápido.']),
 'fr': ('De quoi allez-vous parler ?', ['Pratiquer une langue', 'Dix minutes avec une vraie personne valent tous les exercices.'], ['De la compagnie le soir', 'Quelque part, c’est toujours le soir.'], ['Échanger de la musique', 'Une chanson chacun.'], ['Trancher un débat', 'L’ananas sur la pizza : oui ou non ?'], ['Jeter un œil en cuisine', 'Demandez ce qu’il y a au dîner.'], ['Juste dire bonjour', 'Ça peut être court.']),
