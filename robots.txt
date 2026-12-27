@@ -1,0 +1,6 @@
+# Search engines and AI assistants are welcome to read and cite the public pages.
+User-agent: *
+Disallow: /profile/
+Disallow: /en/profile/
+
+Sitemap: https://twostrangersbd.cv/sitemap.xml
