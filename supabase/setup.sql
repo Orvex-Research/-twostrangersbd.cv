@@ -1512,7 +1512,7 @@ alter table public.reports add constraint reports_category_check check (category
   ('underage', 'nudity', 'harassment', 'hate', 'violence', 'scam', 'impersonation', 'wrong_gender', 'other'));
 alter table public.platform_settings drop constraint if exists platform_settings_section_check;
 alter table public.platform_settings add constraint platform_settings_section_check check (section in
-  ('platform', 'matching', 'country', 'safety', 'network', 'sharing', 'filter', 'appearance'));
+  ('platform', 'matching', 'country', 'safety', 'network', 'sharing', 'filter', 'appearance', 'ads'));
 
 create table if not exists public.ip_blocks (
   network    cidr primary key,
