@@ -42,7 +42,7 @@ export async function page({ identity = false, footer = true, render } = {}) {
     if (b.blocked) throw new AppError(b.why === 'ip' ? 'IP_BLOCKED' : 'COUNTRY_BLOCKED');
     applyTheme(b.settings.theme);
     // A picture changed since the last publish is shown straight away.
-    for (const [k, el, attr] of [['logo', $('.brand img'), 'src'], ['icon', $('link[rel=icon][type]'), 'href']]) if (k !== 'logo' && b.brand?.[k] && el) { if (k === 'logo') document.querySelectorAll('.brand img, .foot img').forEach(i => { i.hidden = false; i.previousElementSibling.hidden = true; }); el[attr] = `${sb.storage.from('branding').getPublicUrl(k + '.png').data.publicUrl}?v=${b.brand[k]}`; }
+    for (const [k, el, attr] of [['logo', $('.brand img'), 'src'], ['icon', $('link[rel=icon][type]'), 'href']]) if (b.brand?.[k] && el) { if (k === 'logo') document.querySelectorAll('.brand img, .foot img').forEach(i => { i.hidden = false; i.previousElementSibling.hidden = true; }); el[attr] = `${sb.storage.from('branding').getPublicUrl(k + '.png').data.publicUrl}?v=${b.brand[k]}`; }
     if (b.online > 0 && b.online >= (b.settings.online_min ?? 1)) { online.classList.add('ready'); online.replaceChildren(num(b.online), h('span', ' online')); online.title = `${num(b.online)} online`; if (b.online > 999) online.classList.add('many'); }
     if (b.settings.maintenance_mode) toast('We are doing maintenance. Matching is paused.');
     if (identity || await hasSession()) await enter(!!identity);

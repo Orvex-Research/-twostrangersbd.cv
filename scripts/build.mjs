@@ -47,7 +47,7 @@ export async function build(env, out) {
   await mkdir(join(out, 'brand'));
   for (const name of ['icon', 'logo', 'share']) {
     const file = join(out, 'brand', name + '.png'); await copyFile(join(out, 'assets/img', name + '.png'), file);
-    if (config.problem || name !== 'icon') continue; // an uploaded logo or sharing picture says DualStrangers
+    if (config.problem) continue;
     try { const r = await fetch(`${config.url}/storage/v1/object/public/branding/${name}.png?t=${Date.now()}`, { signal: AbortSignal.timeout(10000) }); if (r.ok) await writeFile(file, Buffer.from(await r.arrayBuffer())); }
     catch { console.warn(`Could not check for an uploaded ${name}. Using the built-in one.`); }
   }
