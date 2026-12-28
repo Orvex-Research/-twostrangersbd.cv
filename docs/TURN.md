@@ -2,9 +2,9 @@
 
 Checked on the live site on 28 December 2026 with two test guests on one network: matching, the live channel and WebRTC all work, and the call connects. What is missing is a relay. The site offers only STUN, so two people whose networks both refuse direct connections (common with mobile data, offices and universities) never connect. A TURN relay carries those calls. The video stays encrypted.
 
-Pick one of the two.
+ExpressTURN, entered in the admin console, has been the active relay since 28 December 2026. More relays can be added:
 
-## A. Our own relay (chosen)
+## A. Our own relay
 
 One small server with a fixed price. `server/install-turn.sh` sets it up.
 
@@ -20,6 +20,8 @@ The password reaches the browsers of people in a call. If someone misuses it: `s
 Tested on Ubuntu 24.04 with relay-only video and text calls through the site's own code. The TLS part (with a domain) needs a real server and was not tested.
 
 ## B. Cloudflare TURN
+
+Simplest: put the key into `supabase/cloudflare-relay.sql` and run it once in the SQL Editor. The database then renews the 48-hour login every 6 hours and keeps the other ICE servers. Leave **Short-lived TURN credentials** off. The Edge Function below is the other way to do the same.
 
 `supabase/functions/turn-credentials` hands out short-lived relay logins, only to someone who is in a call.
 
