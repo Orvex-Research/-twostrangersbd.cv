@@ -12,12 +12,22 @@ export function avatar(p, cls = '') {
   return url ? h('img.avatar', { src: url, alt: '', class: cls, loading: 'lazy' }) : h('span.avatar', { class: cls, 'aria-hidden': 'true' }, (p?.display_name ?? '?').trim().charAt(0).toUpperCase());
 }
 
+// The real number of people online: in the header, and beside the timer during a chat.
+export function showOnline(n = state.boot?.online) {
+  if (state.boot) state.boot.online = n;
+  const show = n > 0 && n >= (state.boot?.settings.online_min ?? 1);
+  for (const el of document.querySelectorAll('.online')) {
+    el.classList.toggle('ready', show); el.classList.toggle('many', n > 999); if (!show) continue;
+    el.replaceChildren(num(n), h('span', ' online')); el.title = `${num(n)} online`;
+  }
+}
+
 // Every public page starts here. identity: true also signs the guest in.
 export async function page({ identity = false, footer = true, render } = {}) {
   // Browsers allow the camera only over HTTPS.
   if (location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return location.replace('https:' + location.href.slice(5));
   if (window.top !== window.self) return document.body.replaceChildren(); // not inside other sites' frames
-  const here = location.pathname, bell = $('.bell'), me = $('.me'), online = $('.online');
+  const here = location.pathname, bell = $('.bell'), me = $('.me');
   bell.addEventListener('click', act(showNotifications)); if (!footer) $('.foot')?.remove();
   on('me', p => { me.replaceChildren(avatar(p)); bell.classList.add('ready'); });
   on('badges', b => {
@@ -43,7 +53,10 @@ export async function page({ identity = false, footer = true, render } = {}) {
     applyTheme(b.settings.theme);
     // A picture changed since the last publish is shown straight away.
     for (const [k, el, attr] of [['logo', $('.brand img'), 'src'], ['icon', $('link[rel=icon][type]'), 'href']]) if (b.brand?.[k] && el) { if (k === 'logo') document.querySelectorAll('.brand img, .foot img').forEach(i => { i.hidden = false; i.previousElementSibling.hidden = true; }); el[attr] = `${sb.storage.from('branding').getPublicUrl(k + '.png').data.publicUrl}?v=${b.brand[k]}`; }
-    if (b.online > 0 && b.online >= (b.settings.online_min ?? 1)) { online.classList.add('ready'); online.replaceChildren(num(b.online), h('span', ' online')); online.title = `${num(b.online)} online`; if (b.online > 999) online.classList.add('many'); }
+    showOnline(b.online);
+    // Keeps the number true while the page stays open. The database counts at most every few seconds.
+    const recount = () => document.visibilityState === 'visible' && rpc('bootstrap').then(x => { if (!x.blocked) showOnline(x.online); }).catch(() => { /* the next one may work */ });
+    setInterval(recount, 30000 + Math.random() * 5000); document.addEventListener('visibilitychange', recount);
     if (b.settings.maintenance_mode) toast('We are doing maintenance. Matching is paused.');
     if (identity || await hasSession()) await enter(!!identity);
     // Moving to another page, unlike reloading, ends a chat.

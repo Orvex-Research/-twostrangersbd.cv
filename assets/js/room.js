@@ -2,7 +2,7 @@
 import { h, fill, icon, $, act, toast, confirmBox, dialog, duration } from './lib.js';
 import { sb, state, on, rpc, beacon, prefs } from './api.js';
 import { byName } from './countries.js';
-import { page, avatar, ensureProfile, seekPicker, reportDialog, supportBanner, mark } from './layout.js';
+import { page, avatar, ensureProfile, seekPicker, reportDialog, supportBanner, mark, showOnline } from './layout.js';
 import { Call, openCamera, otherCamera, cameraCount, stopStream } from './rtc.js';
 import { Thread } from './chat.js';
 import { share } from './share.js';
@@ -44,11 +44,11 @@ page({ identity: true, render(main) {
   const s = state.boot.settings;
   thread.setSharing({ photo: s.photo_sharing_enabled, voice: s.voice_notes_enabled && canSpeak() }); thread.micTrack = () => stream?.getAudioTracks()[0];
   if (s.word_filter_enabled) thread.filter = { list: s.bad_words, hit: async word => { const x = await rpc('filter_hit', { p_word: word }); return x.blocked ? null : x.left === 0 ? `That word is not allowed. The next time blocks you for ${s.word_filter_minutes} minutes.` : 'That word is not allowed, so the message was not sent.'; } };
-  const chat = h('section.chat-panel', { 'aria-label': 'Chat' }, isVideo && h('header', h('h2', 'Chat'), h('button.ghost.square.chat-close', { type: 'button', 'aria-label': 'Close chat', onclick: () => toggleChat(false) }, icon('close'))), !isVideo && h('header.text-head', peerCard, timer), thread.el, !isVideo && overlay);
-  fill(main, h('div.room', { class: mode }, isVideo && h('section.stage', { 'aria-label': 'Video' }, them, you, floats, peerNote, h('div.stage-top', peerCard, timer), staffPane, overlay, controls), chat, !isVideo && controls));
+  const chat = h('section.chat-panel', { 'aria-label': 'Chat' }, isVideo && h('header', h('h2', 'Chat'), h('button.ghost.square.chat-close', { type: 'button', 'aria-label': 'Close chat', onclick: () => toggleChat(false) }, icon('close'))), !isVideo && h('header.text-head', peerCard, h('span.online.here'), timer), thread.el, !isVideo && overlay);
+  fill(main, h('div.room', { class: mode }, isVideo && h('section.stage', { 'aria-label': 'Video' }, them, you, floats, peerNote, h('div.stage-top', peerCard, timer, h('span.online.here')), staffPane, overlay, controls), chat, !isVideo && controls));
   if (isVideo) movable($('.stage'));
   thread.close(IDLE);
-  show('idle');
+  show('idle'); showOnline();
   resume();
 } });
 
