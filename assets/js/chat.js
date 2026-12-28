@@ -16,7 +16,7 @@ export class Thread {
     const file = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: act(async () => { const f = file.files[0]; file.value = ''; if (f) await this.sendPhoto(f); }) });
     this.photoBtn = h('button.round', { type: 'button', hidden: true, 'aria-label': 'Send a photo', title: 'Send a photo', onclick: () => file.click() }, icon('photo'));
     this.voiceBtn = h('button.round', { type: 'button', hidden: true, 'aria-label': 'Record a voice note', title: 'Record a voice note', onclick: act(() => this.recorder ? this.stopVoice(true) : this.startVoice()) }, icon('mic'));
-    this.form = h('form.composer', { onsubmit: act(() => this.send()) }, this.photoBtn, file, this.voiceBtn, this.input, h('button.primary.round', { type: 'submit', 'aria-label': 'Send' }, icon('up')));
+    this.form = h('form.composer', { onsubmit: act(() => this.send()) }, this.photoBtn, file, this.voiceBtn, this.input, h('button.primary.round', { type: 'submit', 'aria-label': 'Send', onmousedown: e => e.preventDefault() }, icon('up')));
     this.bar = h('div.reply-bar', { hidden: true }); this.hint = h('p.hint', { hidden: true }); this.starters = h('div.starters', { hidden: true, role: 'group', 'aria-label': 'Conversation starters' }); this.el = h('div.thread', this.list, this.hint, this.starters, this.bar, this.form);
     this.input.addEventListener('keydown', e => { if (e.key === 'Escape' && (this.reply || this.editing)) { e.preventDefault(); this.cancel(); } });
     document.addEventListener('visibilitychange', () => this.read());
@@ -109,7 +109,7 @@ export class Thread {
   row(mine, nodes, body, who, extra, more = {}) {
     this.starters.hidden = true; this.onrow?.(mine, body, who); const at = new Date().toISOString(), row = { mine, body: who ? `${who.name}: ${body}` : body, at }; this.history.push(row);
     const re = more.re, item = more.id && { id: more.id, wire: more.wire, mine, text: body, who, row, p: nodes[0] }; if (item) { this.items.set(item.id, item); Object.assign(row, { id: item.id, wire: item.wire, text: body, re: re?.wire }); }
-    const tool = (text, kind) => h('button.tool', { type: 'button', onclick: () => this.link && this.start(kind, item) }, text), li = h('li', { class: mine ? 'mine' : 'theirs' }, re && h('div.quote', { 'data-of': re.id }, h('b', this.name(re)), h('span', re.text)), nodes, h('small', time(at), item && h('span.edited'), extra && [' ', extra], item && [' ', tool('Reply', 'reply'), mine && tool('Edit', 'editing')], mine && [' ', h('span.tick')])); if (item) item.li = li;
+    const tool = (text, kind) => h('button.tool', { type: 'button', onmousedown: e => e.preventDefault(), onclick: () => this.link && this.start(kind, item) }, text), li = h('li', { class: mine ? 'mine' : 'theirs' }, re && h('div.quote', { 'data-of': re.id }, h('b', this.name(re)), h('span', re.text)), nodes, h('small', time(at), item && h('span.edited'), extra && [' ', extra], item && [' ', tool('Reply', 'reply'), mine && tool('Edit', 'editing')], mine && [' ', h('span.tick')])); if (item) item.li = li;
     if (this.history.length > 500) { this.history.shift(); this.list.firstChild?.remove(); }
     this.showTyping(false); this.list.append(li); this.end();
   }

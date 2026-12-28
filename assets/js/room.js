@@ -232,7 +232,7 @@ async function connect(s) {
   let up = false;
   const beat = async () => { try { const r = await rpc('session_ping', { p_session: s.id, p_connected: up }); if (!r.active && session?.id === s.id && id === run && ['connecting', 'connected'].includes(phase)) ended('timeout'); } catch { /* retried */ } };
   ping = setInterval(beat, 25000);
-  const connected = () => { if (id !== run) return; clearTimeout(away); away = null; const first = !up; up = true; if (phase !== 'connected') { show('connected'); if (first) { seen.people++; track('chat_connected'); } if (first) { const t = startedAt ??= new Date().toISOString(); timer.hidden = false; timer.textContent = duration(t); clearInterval(clock); clock = setInterval(() => { timer.textContent = duration(t); }, 1000); beat(); } } peerNote.hidden = true; };
+  const connected = () => { if (id !== run) return; clearTimeout(away); away = null; const first = !up; up = true; if (phase !== 'connected') { show('connected'); if (first) { seen.people++; track('chat_connected'); if (isVideo) call?.relayed(call.pc).then(r => track(r ? 'call_relayed' : 'call_direct'), () => {}); } if (first) { const t = startedAt ??= new Date().toISOString(); timer.hidden = false; timer.textContent = duration(t); clearInterval(clock); clock = setInterval(() => { timer.textContent = duration(t); }, 1000); beat(); } } peerNote.hidden = true; };
   show('connecting');
   call = new Call({ client: sb, topic: `session:${s.id}`, caller: s.caller, ice: s.ice, stream,
     onremote: playRemote,
@@ -241,7 +241,7 @@ async function connect(s) {
     onstate: st => { if (id !== run) return;
       if (st === 'connected') { connected(); peerNote.textContent = peerNote.dataset.media ?? ''; peerNote.hidden = !peerNote.textContent; }
       if (st === 'reconnecting' && phase === 'connected' && !away) { peerNote.textContent = 'Connection is unstable. Reconnecting…'; peerNote.hidden = false; }
-      if (st === 'failed' && !away) leave('failed'); } });
+      if (st === 'failed' && !away) { track('call_failed'); leave('failed'); } } });
   await call.start().catch(e => { console.warn(e); if (id === run) leave('failed'); });
 }
 on('session_ended', e => { if (session?.id === e.session_id && !e.mine) ended(e.reason); });
@@ -312,4 +312,13 @@ function toggleChat(v = !document.body.classList.contains('chat-open')) { docume
 thread.onincoming = () => { if (isVideo && innerWidth < 900 && !document.body.classList.contains('chat-open')) { chatBadge.textContent = ++unread; chatBadge.hidden = false; } };
 
 addEventListener('pagehide', () => { if (session && ['connecting', 'connected'].includes(phase)) keepForReload(); else if (phase === 'searching') beacon('stop_search', { p_client: tab }); teardown(); stopStream(stream); });
+// While the keyboard of a phone is open, the chat gets the whole space above it.
+const vv = window.visualViewport, touch = matchMedia('(pointer: coarse)').matches; let tall = 0, wide = 0, kbTimer;
+function keyboard() {
+  if (innerWidth !== wide) { wide = innerWidth; tall = 0; } tall = Math.max(tall, vv.height);
+  const open = document.activeElement === thread.input && tall - vv.height > 140, root = document.documentElement, was = root.classList.contains('kb');
+  if (open) root.style.setProperty('--vvh', vv.height + 'px'); if (open === was) return;
+  root.classList.toggle('kb', open); if (open) scrollTo(0, 0); thread.end();
+}
+if (vv && touch) { vv.addEventListener('resize', () => { clearTimeout(kbTimer); kbTimer = setTimeout(keyboard, 60); }); tall = vv.height; wide = innerWidth; }
 addEventListener('pageshow', e => e.persisted && location.reload());

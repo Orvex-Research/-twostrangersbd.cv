@@ -76,7 +76,7 @@ def page(path,title,desc,js,main='',attrs='',robots='',after='',ld=None,lang='en
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="{csp}">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover{", interactive-widget=resizes-content" if js=="room" else ""}">
 <title>{title}</title>
 <meta name="description" content="{desc}">{seo}{robots}
 <meta name="theme-color" content="#0e0e14">
