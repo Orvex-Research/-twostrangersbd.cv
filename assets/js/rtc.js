@@ -1,5 +1,6 @@
 // Video quality. The browser still lowers it by itself when a network cannot keep up.
-const MAX_BITRATE = 4_000_000, START_KBPS = 1800;
+// A relayed call uses the free monthly data, so it gets a smaller picture.
+const MAX_BITRATE = 4_000_000, RELAY_BITRATE = 1_200_000, START_KBPS = 1800;
 // Chrome begins at a blurry 300 kbit/s and climbs slowly; ask it to begin higher.
 const quickStart = sdp => sdp.replace(/(a=fmtp:(\d+) [^\r\n]*)/g, (line, all, id) => new RegExp(`a=rtpmap:${id} (VP8|VP9|H264|AV1)/`, 'i').test(sdp) && !/x-google/.test(all) ? `${all};x-google-start-bitrate=${START_KBPS}` : line)
   .replace(/(a=rtpmap:(\d+) VP8\/90000)(?![\s\S]*a=fmtp:\2 )/i, (_, all, id) => `${all}\r\na=fmtp:${id} x-google-start-bitrate=${START_KBPS}`);
@@ -61,11 +62,16 @@ export class Call {
     return true;
   }
   // Sharp pictures first: when the network is slow, drop frames a little before detail.
-  sharpen() {
-    for (const s of this.pc.getSenders()) if (s.track?.kind === 'video') {
+  async sharpen() {
+    const pc = this.pc, relayed = await this.relayed(pc).catch(() => false); if (this.closed || pc !== this.pc) return;
+    for (const s of pc.getSenders()) if (s.track?.kind === 'video') {
       const p = s.getParameters(); if (!p.encodings?.length) continue;
-      p.encodings[0].maxBitrate = MAX_BITRATE; p.encodings[0].maxFramerate = 30; p.degradationPreference = 'balanced'; s.setParameters(p).catch(() => {});
+      p.encodings[0].maxBitrate = relayed ? RELAY_BITRATE : MAX_BITRATE; p.encodings[0].maxFramerate = 30; p.degradationPreference = 'balanced'; s.setParameters(p).catch(() => {});
     }
+  }
+  async relayed(pc) {
+    const all = await pc.getStats(), list = [...all.values()], pair = all.get(list.find(x => x.type === 'transport')?.selectedCandidatePairId) ?? list.find(x => x.type === 'candidate-pair' && x.nominated && x.state === 'succeeded');
+    return [pair?.localCandidateId, pair?.remoteCandidateId].some(id => all.get(id)?.candidateType === 'relay');
   }
   setVideo(track) { const s = this.pc?.getSenders().find(x => x.track?.kind === 'video') ?? this.videoSender; if (s) { this.videoSender = s; s.replaceTrack(track).catch(() => {}); } }
 
