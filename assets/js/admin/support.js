@@ -1,10 +1,11 @@
-import { h, fill, $, act, icon, toast, when } from '../lib.js';
+import { h, fill, act, icon, toast, when } from '../lib.js';
 import { admin, rpc, sb, me, live, userLink } from './core.js';
 import { empty, initial } from './empty.js';
 import { supportCall, supportThread } from '../support-video.js';
 const thread = supportThread({ rpc, side: 'admin' }); let current = null, call = null, starting = false, data, closed = false;
 admin('Support inbox', 'support.handle', async body => {
-  const left = h('section.panel'), right = h('section.panel'); fill(body, h('div.desk', left, right));
+  // The message box and a running call stay in the page: only what is above them is redrawn.
+  const left = h('section.panel'), top = h('div'), right = h('section.panel', top, thread.el); fill(body, h('div.desk', left, right));
   const run = await live(['support_requests', 'support_conversations', 'support_messages'], async () => { data = await rpc('admin_support_inbox'); draw(); });
   const want = new URLSearchParams(location.search).get('c'); if (want) await open(want);
   function draw() {
@@ -16,11 +17,11 @@ admin('Support inbox', 'support.handle', async body => {
   }
   async function open(id) { current = id; const c = data.conversations.find(x => x.id === id); if (c) closed = c.status === 'closed'; draw(); }
   function drawRight() {
-    const c = data.conversations.find(x => x.id === current); if (!c) return fill(right, empty('text', data.conversations.length + data.requests.length ? 'Choose a conversation' : 'Your inbox is clear', 'Accept a request on the left, or write to someone from Live Center.', h('a.button.primary', { href: '/admin/live/' }, icon('live'), 'Open Live Center')));
+    const c = data.conversations.find(x => x.id === current); thread.el.hidden = !c; if (!c) return fill(top, empty('text', data.conversations.length + data.requests.length ? 'Choose a conversation' : 'Your inbox is clear', 'Accept a request on the left, or write to someone from Live Center.', h('a.button.primary', { href: '/admin/live/' }, icon('live'), 'Open Live Center')));
     const mine = c.admin_id === me.id, video = a => rpc('support_video', { p_conv: c.id, p_action: a });
     if (call && (c.video_status !== 'accepted' || call.id !== c.id)) { call.close(); call = null; }
-    fill(right, $('.support-call'), h('div.split', h('div', h('h2', c.subject), h('small', 'With ', userLink(c.user_id, c.display_name), `, ${c.gender ?? 'gender not set'}. ID ${c.user_id}`), h('div', h('small', c.status === 'closed' ? 'Closed ' + when(c.closed_at) : mine ? 'You are in this conversation' : `${c.admin_name} is in this conversation`))),
-      c.status === 'active' && h('div.row', !mine && h('button.primary', { type: 'button', onclick: act(async () => { await rpc('admin_support_join', { p_conv: c.id }); await run(); }) }, 'Join and announce me'), mine && c.video_status === 'none' && h('button', { type: 'button', onclick: act(async () => { await video('invite'); toast('Invitation sent. The call opens only if they accept.'); await run(); }) }, 'Invite to video'), mine && c.video_status === 'invited' && h('button', { type: 'button', onclick: act(async () => { await video('end'); await run(); }) }, 'Cancel video invitation'), mine && c.video_status === 'accepted' && !call && h('button.primary', { type: 'button', disabled: starting, onclick: act(join) }, 'Start video now'), h('button', { type: 'button', onclick: act(async () => { await rpc('support_close', { p_conv: c.id }); await run(); }) }, 'Close conversation'))), thread.el);
+    fill(top, h('div.split', h('div', h('h2', c.subject), h('small', 'With ', userLink(c.user_id, c.display_name), `, ${c.gender ?? 'gender not set'}. ID ${c.user_id}`), h('div', h('small', c.status === 'closed' ? 'Closed ' + when(c.closed_at) : mine ? 'You are in this conversation' : `${c.admin_name} is in this conversation`))),
+      c.status === 'active' && h('div.row', !mine && h('button.primary', { type: 'button', onclick: act(async () => { await rpc('admin_support_join', { p_conv: c.id }); await run(); }) }, 'Join and announce me'), mine && c.video_status === 'none' && h('button', { type: 'button', onclick: act(async () => { await video('invite'); toast('Invitation sent. The call opens only if they accept.'); await run(); }) }, 'Invite to video'), mine && c.video_status === 'invited' && h('button', { type: 'button', onclick: act(async () => { await video('end'); await run(); }) }, 'Cancel video invitation'), mine && c.video_status === 'accepted' && !call && h('button.primary', { type: 'button', disabled: starting, onclick: act(join) }, 'Start video now'), h('button', { type: 'button', onclick: act(async () => { await rpc('support_close', { p_conv: c.id }); await run(); }) }, 'Close conversation'))));
     thread.id = c.id; thread.form.hidden = c.status !== 'active' || !mine; thread.load().catch(() => {});
     async function join() {
       starting = true;

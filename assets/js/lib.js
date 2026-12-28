@@ -21,7 +21,8 @@ export function add(el, kids) {
   for (const k of [kids].flat(Infinity)) if (k != null && k !== false && k !== '') el.append(k instanceof Node ? k : String(k));
   return el;
 }
-export const fill = (el, ...kids) => { el.replaceChildren(); return add(el, kids); };
+// If the field someone is typing in is put back, it keeps the cursor.
+export const fill = (el, ...kids) => { const at = el.contains(document.activeElement) ? document.activeElement : null; el.replaceChildren(); add(el, kids); if (at && at !== document.activeElement && el.contains(at)) at.focus({ preventScroll: true }); return el; };
 export const $ = (q, el = document) => el.querySelector(q);
 
 // Solid symbols: [filled shape, optional line on top].

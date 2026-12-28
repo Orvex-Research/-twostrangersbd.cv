@@ -19,6 +19,7 @@ async function load(want = view?.id) {
       view.video_status === 'accepted' && !call && !starting && h('div.consent', h('p', 'Your video call with our team is ready. Your camera and microphone start when you join. Nothing is recorded.'), h('div.row', h('button.primary', { type: 'button', onclick: act(join) }, 'Join with camera'), h('button.ghost', { type: 'button', onclick: act(() => video('end')) }, 'End call'))), thread.el),
     s.pending && h('section.card', h('h2', 'Waiting for our team'), h('p', h('strong', s.pending.subject)), h('p', s.pending.message), h('p', 'We will reply here. You can keep using the site, and a notification will tell you.'), h('button.ghost', { type: 'button', onclick: act(async () => { await rpc('support_cancel', { p_request: s.pending.id }); await load(); }) }, 'Cancel request')),
     !s.pending && !open && ask(), past.length > 0 && h('section.card', h('h2', 'Earlier conversations'), h('ul.plain', past.map(c => h('li', h('button.link', { type: 'button', onclick: act(() => load(c.id)) }, c.subject), ' ', h('small', when(c.closed_at)))))));
+  keepCall?.querySelectorAll('video').forEach(v => v.play().catch(() => {})); // moving a video pauses it
   if (view) { thread.id = view.id; thread.form.hidden = view.status !== 'active'; await thread.load(); refreshBadges(); }
 }
 function ask() {

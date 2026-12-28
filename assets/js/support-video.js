@@ -21,6 +21,7 @@ export function supportThread({ rpc, side }) {
   const form = h('form.composer', { onsubmit: act(async () => { const b = input.value.trim(); if (!b) return; await rpc('support_send', { p_conv: api.id, p_body: b }); input.value = ''; await api.load(); }) }, input, h('button.primary.round', { type: 'submit', 'aria-label': 'Send' }, icon('up')));
   const api = { id: null, el: h('div.thread', list, form), form, async load() {
     const id = api.id, rows = await rpc('support_messages_list', { p_conv: id }); if (id !== api.id) return;
+    const key = id + ':' + rows.length + ':' + (rows.at(-1)?.id ?? ''); if (key === api.key) return; api.key = key; // nothing new
     list.replaceChildren(...rows.map(m => h('li', { class: m.sender_kind === 'system' ? 'note' : m.sender_kind === side ? 'mine' : 'theirs' }, m.sender_kind === 'system' ? m.body : [h('p', m.sender_kind === 'admin' && h('b.staff', icon('shield'), `${m.sender_name}, Two Strangers BD staff`), m.sender_kind === 'user' && side === 'admin' && h('b', m.sender_name), m.body), h('small', new Date(m.created_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }))])));
     list.scrollTop = list.scrollHeight;
   } };

@@ -228,7 +228,7 @@ function handle(r, id) {
 async function connect(s) {
   clearInterval(poll); session = s; const id = run, p = s.peer;
   fill(themBlank, avatar(p, 'big')); fill(peerCard, avatar(p), h('div', h('strong', p.display_name), h('small', [p.gender, p.age].filter(Boolean).join(', ')), p.bio && h('small.bio', p.bio)));
-  thread.clear(); thread.close(''); thread.visible = !isVideo || innerWidth >= 900 || document.body.classList.contains('chat-open');
+  thread.clear(); thread.peer = p.display_name; thread.close(''); thread.visible = !isVideo || innerWidth >= 900 || document.body.classList.contains('chat-open');
   let up = false;
   const beat = async () => { try { const r = await rpc('session_ping', { p_session: s.id, p_connected: up }); if (!r.active && session?.id === s.id && id === run && ['connecting', 'connected'].includes(phase)) ended('timeout'); } catch { /* retried */ } };
   ping = setInterval(beat, 25000);
