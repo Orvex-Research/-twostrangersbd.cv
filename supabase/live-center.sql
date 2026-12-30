@@ -102,5 +102,37 @@ end $$;
 revoke all on function public.session_want_video(uuid, boolean) from public, anon;
 grant execute on function public.session_want_video(uuid, boolean) to authenticated;
 
+-- 6. Photos and voice messages: separate switches for text chats and for video calls.
+update public.platform_settings set label = 'Photos in text chats', help = 'People can send photos to each other. They travel between the two devices and never reach Supabase.' where key = 'photo_sharing_enabled';
+update public.platform_settings set label = 'Voice messages in text chats' where key = 'voice_notes_enabled';
+insert into public.platform_settings (key, value, kind, is_public, section, label, help, sort_order)
+  select n.key, coalesce((select value from public.platform_settings where key = n.old), 'true'), 'bool', true, 'sharing', n.label, 'Applies to pages opened after the change.', n.pos
+  from (values ('photo_in_video', 'photo_sharing_enabled', 'Photos in video calls', 30), ('voice_in_video', 'voice_notes_enabled', 'Voice messages in video calls', 40)) n (key, old, label, pos)
+on conflict (key) do nothing;
+
+-- 7. Nudity on camera. The visitor's own device looks at its own camera and reports only that it found something.
+insert into public.platform_settings (key, value, kind, min_value, max_value, is_public, section, label, help, sort_order) values
+  ('nudity_guard', 'true', 'bool', null, null, true, 'safety', 'Stop nudity on camera', 'Checks each person''s own camera on their own device. Nudity switches the camera off, then pauses the account. It can be wrong, so look at appeals in the Support inbox. Off: no check.', 40),
+  ('nudity_warnings', '1', 'int', 0, 5, false, 'safety', 'Nudity: warnings before the pause', '0 pauses the account the first time. Not advised: the check is sometimes wrong, most often about women.', 41),
+  ('nudity_hours', '24', 'int', 1, 8760, false, 'safety', 'Nudity: length of the pause (hours)', '', 42)
+on conflict (key) do nothing;
+create table if not exists private.nudity_strikes (user_id uuid primary key references auth.users (id) on delete cascade, hits int not null default 1, last_at timestamptz not null default now());
+alter table private.nudity_strikes enable row level security;
+revoke all on private.nudity_strikes from public, anon, authenticated;
+create or replace function public.nudity_hit() returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare v_hits int; v_warnings int := private.num('nudity_warnings'); v_hours int := private.num('nudity_hours');
+begin
+  if not private.flag('nudity_guard') or not exists (select 1 from public.profiles where id = auth.uid()) then return jsonb_build_object('blocked', false); end if;
+  delete from private.nudity_strikes where last_at < now() - interval '30 days';
+  insert into private.nudity_strikes as s (user_id) values (auth.uid()) on conflict (user_id) do update set hits = s.hits + 1, last_at = now() returning hits into v_hits;
+  if v_hits <= v_warnings then return jsonb_build_object('blocked', false, 'left', v_warnings - v_hits); end if;
+  perform private.apply_status(auth.uid(), 'suspended', 'Nudity on camera is not allowed. If this was a mistake, write to us on the Support page.', now() + make_interval(hours => v_hours));
+  perform private.audit('auto.nudity', 'user', auth.uid()::text, jsonb_build_object('hours', v_hours, 'times', v_hits));
+  return jsonb_build_object('blocked', true);
+end $$;
+revoke all on function public.nudity_hit() from public, anon;
+grant execute on function public.nudity_hit() to authenticated;
+
 notify pgrst, 'reload schema';
 select 'OK: the Live Center tools are ready' as result;

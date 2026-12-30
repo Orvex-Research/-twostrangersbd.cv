@@ -82,6 +82,7 @@ export class Thread {
   }
   async sendPhoto(file) {
     const img = await createImageBitmap(file).catch(() => null); if (!img) return toast('That photo could not be read.', 'bad');
+    if (await this.photoCheck?.(img)) return toast('That photo looks like nudity, which is not allowed here. It was not sent.', 'bad');
     const k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = h('canvas', { width: Math.round(img.width * k), height: Math.round(img.height * k) });
     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); // redrawing removes the place and time stored in the photo
     await this.sendFile('photo', await new Promise(r => c.toBlob(r, 'image/jpeg', .85)));

@@ -64,7 +64,7 @@ const ERRORS = {
   NO_LINKS: 'Links are not allowed in names or bios.', INVALID_GENDER: 'Choose a gender from the list.', ADULT_REQUIRED: 'Confirm that you are 18 or older to continue.',
   IN_SESSION: 'End your current chat or search first.', GENDER_COOLDOWN: 'You changed your gender recently. Try again later.', INVALID_AVATAR: 'That photo could not be used. Try another.',
   STAFF_ACCOUNT: 'You are signed in with a staff account here. Use the admin console.', MODE_DISABLED: 'This chat type is switched off right now.',
-  GENDER_PAUSED: 'Matching is paused for your profile right now. Please try again later.', SEEK_DISABLED: 'That preference is not available right now. Choose another.',
+  GENDER_PAUSED: 'Chats are switched off for your gender right now. Please try again later.', SEEK_DISABLED: 'That preference is not available right now. Choose another.',
   NOT_FOUND: 'That is no longer available.', INVALID_MESSAGE: 'Write between 1 and 1000 characters.', CHAT_CLOSED: 'This chat is closed.',
   SUPPORT_CLOSED: 'Support requests are switched off right now.', SUPPORT_OPEN: 'There is already an open support request.', FORBIDDEN: 'Your role does not allow this.',
   REASON_REQUIRED: 'Write a short reason. It is kept in the activity log.', JOIN_FIRST: 'Join this conversation before replying.', INVITE_DECLINED: 'This person declined an invitation in the last 24 hours.',

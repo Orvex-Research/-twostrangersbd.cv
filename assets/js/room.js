@@ -7,6 +7,7 @@ import { Call, openCamera, otherCamera, cameraCount, stopStream } from './rtc.js
 import { Thread } from './chat.js';
 import { share } from './share.js';
 import { track } from './analytics.js';
+import { watchCamera, looksBare } from './guard.js';
 
 const mode = document.body.dataset.mode, isVideo = mode === 'video';
 let tab = crypto.randomUUID();
@@ -42,13 +43,15 @@ const autoLabel = h('label.check.auto', autoBox, h('span', 'Find the next person
 page({ identity: true, render(main) {
   seeking = state.seeking;
   const s = state.boot.settings;
-  thread.setSharing({ photo: s.photo_sharing_enabled, voice: s.voice_notes_enabled && canSpeak() }); thread.micTrack = () => stream?.getAudioTracks()[0];
+  thread.setSharing({ photo: isVideo ? s.photo_in_video ?? s.photo_sharing_enabled : s.photo_sharing_enabled, voice: (isVideo ? s.voice_in_video ?? s.voice_notes_enabled : s.voice_notes_enabled) && canSpeak() });
+  if (s.nudity_guard) thread.photoCheck = looksBare; thread.micTrack = () => stream?.getAudioTracks()[0];
   if (s.word_filter_enabled) thread.filter = { list: s.bad_words, hit: async word => { const x = await rpc('filter_hit', { p_word: word }); return x.blocked ? null : x.left === 0 ? `That word is not allowed. The next time blocks you for ${s.word_filter_minutes} minutes.` : 'That word is not allowed, so the message was not sent.'; } };
   noChat = isVideo && s.chat_in_video === false; document.body.classList.toggle('no-chat', noChat); c.chat.hidden = noChat;
   callBtn.hidden = !s.call_from_text || s.video_enabled === false;
   const chat = h('section.chat-panel', { 'aria-label': 'Chat' }, isVideo && h('header', h('h2', 'Chat'), h('button.ghost.square.chat-close', { type: 'button', 'aria-label': 'Close chat', onclick: () => toggleChat(false) }, icon('close'))), !isVideo && h('header.text-head', peerCard, h('span.online.here'), callBtn, timer), thread.el, !isVideo && overlay);
   fill(main, h('div.room', { class: mode }, isVideo && h('section.stage', { 'aria-label': 'Video' }, them, you, floats, peerNote, veilBar, h('div.stage-top', peerCard, timer, h('span.online.here')), staffPane, overlay, controls), chat, !isVideo && controls));
   if (isVideo) movable($('.stage'));
+  if (isVideo && s.nudity_guard) watchCamera(local, () => phase === 'connected' && !!stream?.getVideoTracks().some(t => t.enabled && t.readyState === 'live'), nudityFound);
   // On a phone the picture is small beside an open chat. A tap on it goes back to the call.
   if (isVideo) for (const type of ['pointerdown', 'click']) $('.stage').addEventListener(type, e => { if (innerWidth >= 900 || !document.body.classList.contains('chat-open')) return; e.stopPropagation(); e.preventDefault(); if (type === 'click') toggleChat(false); }, true);
   thread.close(IDLE);
@@ -208,6 +211,12 @@ function offerAnyone(id) {
   const offer = h('div.offer', h('p', 'Nobody who fits your choice is free right now. Would you like to meet anyone?'), h('div.row', h('button.primary', { type: 'button', onclick: act(() => search(undefined, true)) }, 'Meet anyone'), h('button', { type: 'button', onclick: () => offer.remove() }, 'Keep waiting')));
   box.append(offer);
 }
+// Nudity on the own camera: the camera goes off at once. The database counts, warns and then pauses the account.
+async function nudityFound() {
+  if (stream?.getVideoTracks().some(t => t.enabled)) flip('video');
+  const r = await rpc('nudity_hit').catch(() => null); if (r?.blocked) return; // the account message takes over from here
+  dialog({ title: 'Your camera was switched off', body: h('div', h('p', 'It looked as if there was nudity on your camera, which is not allowed here.'), h('p', r?.left > 0 ? 'This is a warning. If it happens again, your account may be paused.' : 'If it happens again, your account will be paused.'), h('p', h('small', 'Your own device checked this and no picture was sent. If it was a mistake, turn the camera on again, or ', h('a', { href: '/support/', target: '_blank' }, 'tell us'), '.'))), actions: [{ label: 'I understand', cls: 'primary' }] });
+}
 // From a text chat to a video call. Both must say yes; the database checks that.
 let noChat = false, askTimer, asking = false;
 const callBtn = h('button.round.to-video', { type: 'button', hidden: true, 'aria-label': 'Ask for a video call', title: 'Video call', onclick: act(() => askVideo()) }, icon('video'));
@@ -275,7 +284,7 @@ function handle(r, id) {
   if (r.state === 'matched' && r.session.mode && r.session.mode !== mode) return moveTo(r.session);
   if (r.state === 'matched') connect(r.session);
   else if (r.state === 'replaced') { teardown(); run++; show('idle'); toast('You started a chat in another tab.'); }
-  else if (r.state === 'paused') { teardown(); run++; show('idle'); toast('Matching is paused for your profile right now.'); }
+  else if (r.state === 'paused') { teardown(); run++; show('idle'); toast('Chats are switched off for your gender right now.'); }
   else if (r.state === 'idle') search();
 }
 
