@@ -17,7 +17,7 @@ export function showOnline(n = state.boot?.online) {
   if (state.boot) state.boot.online = n;
   const show = n > 0 && n >= (state.boot?.settings.online_min ?? 1);
   for (const el of document.querySelectorAll('.online')) {
-    // During a chat only if staff switched it on: supabase/online-in-chat.sql adds that switch to the console.
+    // During a chat only if staff switched it on: supabase/live-center.sql adds that switch to the console.
     if (el.classList.contains('here') && state.boot?.settings.online_in_chat !== true) { el.classList.remove('ready'); continue; }
     el.classList.toggle('ready', show); el.classList.toggle('many', n > 999); if (!show) continue;
     el.replaceChildren(num(n), h('span', ' online')); el.title = `${num(n)} online`;

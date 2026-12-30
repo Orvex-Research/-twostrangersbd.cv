@@ -194,10 +194,11 @@ async function search(detail, anyone) {
 // After half a minute without anyone who fits: meet anyone, for this one search.
 let offerTimer;
 function offerAnyone(id) {
-  const box = overlay.querySelector('.searching'); if (id !== run || phase !== 'searching' || !box || adOpen) return;
+  const box = overlay.querySelector('.searching'); if (id !== run || phase !== 'searching' || !box || adOpen || box.querySelector('.offer')) return;
   const offer = h('div.offer', h('p', 'Nobody who fits your choice is free right now. Would you like to meet anyone?'), h('div.row', h('button.primary', { type: 'button', onclick: act(() => search(undefined, true)) }, 'Meet anyone'), h('button', { type: 'button', onclick: () => offer.remove() }, 'Keep waiting')));
   box.append(offer);
 }
+on('offer_anyone', () => offerAnyone(run)); // staff saw someone waiting who would fit
 // The other person's picture stays blurred until both have agreed to see each other.
 const veil = { me: false, them: false, timer: 0 }, veilBar = h('div.veil-bar', { hidden: true });
 function drawVeil() {

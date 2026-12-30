@@ -45,7 +45,10 @@ admin('Live Center', 'live.view', async (body, head) => {
   }
   // Nobody is moved, and no camera opens, without a yes from the person.
   function offers() {
-    const [a, b] = [...picked.keys()].map(id => d.queue.find(q => q.id === id)); if (!a || !b || a.mode === b.mode || !can('support.handle') || !clash().startsWith('They fit')) return null;
+    const [a, b] = [...picked.keys()].map(id => d.queue.find(q => q.id === id)); if (!a || !b) return null;
+    const narrow = [[a, b], [b, a]].filter(([x, y]) => x.seeking !== 'any' && x.seeking !== y.gender).map(([x]) => x);
+    if (narrow.length) return h('div.row', narrow.map(p => { const key = p.id + 'any', done = asked.has(key); return h('button.small.primary', { type: 'button', disabled: done, onclick: act(async () => { await rpc('admin_offer_anyone', { p_user: p.id }); asked.add(key); setTimeout(() => { asked.delete(key); draw(); }, 60000); toast(`${p.display_name} was asked. With a yes they are matched at once.`); draw(); }) }, icon('match'), done ? `${p.display_name} was asked` : `Ask ${p.display_name} to meet anyone`); }));
+    if (a.mode === b.mode || !can('support.handle') || !clash().startsWith('They fit')) return null;
     const now = h('button.small.primary', { type: 'button', onclick: act(async () => { await rpc('admin_connect_text', { p_a: a.id, p_b: b.id }); picked.clear(); toast('Connected in a text chat.'); await run(); }) }, icon('link'), 'Connect now in text');
     return h('div.row', now, [[a, b.mode], [b, a.mode]].filter(([, mode]) => mode === 'video').map(([p, mode]) => { const key = p.id + mode, done = asked.has(key);
       return h('button.small', { type: 'button', disabled: done, onclick: act(async () => { await rpc('admin_nudge', { p_user: p.id, p_mode: mode }); asked.add(key); setTimeout(() => asked.delete(key), 600000); toast(`${p.display_name} was invited to the ${mode} chat.`); draw(); }) }, icon(mode === 'video' ? 'video' : 'text'), done ? `${p.display_name} was invited` : `Invite ${p.display_name} to ${mode}`); }));
