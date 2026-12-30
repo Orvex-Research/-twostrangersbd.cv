@@ -200,6 +200,7 @@ function offerAnyone(id) {
 }
 on('offer_anyone', () => offerAnyone(run)); // staff saw someone waiting who would fit
 // The other person's picture stays blurred until both have agreed to see each other.
+// Only if staff switched it on: Admin → Settings → Platform → Start video calls blurred.
 const veil = { me: false, them: false, timer: 0 }, veilBar = h('div.veil-bar', { hidden: true });
 function drawVeil() {
   const on = isVideo && !(veil.me && veil.them), stage = $('.stage'); if (!stage) return; stage.classList.toggle('veiled', on); veilBar.hidden = !on || phase !== 'connected'; if (!on) return;
@@ -207,7 +208,7 @@ function drawVeil() {
   fill(veilBar, h('p', veil.me ? `Waiting for ${name} to agree…` : veil.them ? `${name} would like to see you. The picture is blurred until you both agree.` : 'The picture is blurred until you both agree.'), !veil.me && h('button.primary', { type: 'button', onclick: () => { veil.me = true; tellVeil(); drawVeil(); } }, icon('video'), 'Show video'));
 }
 const tellVeil = () => call?.tell({ t: 'blur', ok: veil.me });
-function resetVeil(open = false) { clearTimeout(veil.timer); veil.me = veil.them = open; drawVeil(); }
+function resetVeil(open = false) { clearTimeout(veil.timer); if (state.boot?.settings.blur_start !== true) open = true; veil.me = veil.them = open; drawVeil(); }
 // The site's own ad, shown only between chats and only as staff set it. Google ads may never appear here.
 const seen = { skips: 0, people: 0, start: false }; let adOpen = false;
 function adDue(s) {
@@ -264,7 +265,7 @@ async function connect(s) {
   show('connecting');
   call = new Call({ client: sb, topic: `session:${s.id}`, caller: s.caller, ice: s.ice, stream,
     onremote: playRemote,
-    onchat: raw => { if (raw === '{"t":"away"}') return peerAway(); if (isVideo && typeof raw === 'string' && raw.startsWith('{"t":"blur"')) { clearTimeout(veil.timer); veil.them = raw === '{"t":"blur","ok":true}'; return drawVeil(); } thread.receive(raw); }, onopen: () => { if (id === run) { thread.open(link); if (isVideo) { tellVeil(); clearTimeout(veil.timer); veil.timer = setTimeout(() => { veil.them = true; drawVeil(); }, 5000); } // a page opened before this feature never answers
+    onchat: raw => { if (raw === '{"t":"away"}') return peerAway(); if (isVideo && typeof raw === 'string' && raw.startsWith('{"t":"blur"')) { if (state.boot.settings.blur_start !== true) return; clearTimeout(veil.timer); veil.them = raw === '{"t":"blur","ok":true}'; return drawVeil(); } thread.receive(raw); }, onopen: () => { if (id === run) { thread.open(link); if (isVideo) { tellVeil(); clearTimeout(veil.timer); veil.timer = setTimeout(() => { veil.them = true; drawVeil(); }, 5000); } // a page opened before this feature never answers
       if (greeted) return; greeted = true; thread.suggest(); if (!isVideo) { thread.note(`You are chatting with ${p.display_name}. Say hello.`); thread.input.focus(); } } },
     onpeer: (kind, d) => { remote.classList.toggle('off', !d.video); peerNote.dataset.media = !d.video ? 'Camera off' + (d.audio ? '' : ', muted') : d.audio ? '' : 'Muted'; peerNote.textContent = peerNote.dataset.media; peerNote.hidden = !peerNote.textContent; },
     onstate: st => { if (id !== run) return;

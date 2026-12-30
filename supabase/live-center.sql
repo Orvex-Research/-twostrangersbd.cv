@@ -42,5 +42,10 @@ insert into public.platform_settings (key, value, kind, is_public, section, labe
 values ('online_in_chat', 'false', 'bool', true, 'platform', 'Online count during a chat', 'Also show the number of people online inside a video call or text chat. Needs "Show online count".', 55)
 on conflict (key) do nothing;
 
+-- 4. A switch in the same place: video calls start blurred until both press "Show video". Off at first.
+insert into public.platform_settings (key, value, kind, is_public, section, label, help, sort_order)
+values ('blur_start', 'false', 'bool', true, 'platform', 'Start video calls blurred', 'Both pictures stay blurred until both people press "Show video". Applies to pages opened after the change.', 56)
+on conflict (key) do nothing;
+
 notify pgrst, 'reload schema';
 select 'OK: the Live Center tools are ready' as result;
