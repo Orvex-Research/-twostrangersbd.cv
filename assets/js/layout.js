@@ -71,7 +71,7 @@ export async function page({ identity = false, footer = true, render } = {}) {
     try { const k = JSON.parse(sessionStorage.getItem('ds-resume')); if (k && k.path !== here) { sessionStorage.removeItem('ds-resume'); if (state.me) rpc('leave_session', { p_session: k.session, p_reason: 'end' }).catch(() => {}); } } catch { /* storage is off */ }
     if (identity !== 'any' && identity && state.me.status !== 'active') return void fill(main, notice(state.me.status === 'banned' ? 'This account is banned' : 'This account is suspended',
       [state.me.status_reason, state.me.suspended_until && `It will be active again ${when(state.me.suspended_until)}.`].filter(Boolean).join(' '), h('a.button.primary', { href: '/support/' }, 'Contact support')));
-    if (state.me && b.settings.collect_battery && navigator.getBattery) navigator.getBattery().then(x => { const send = () => rpc('set_battery', { p_level: Math.round(x.level * 100) }).catch(() => {}); send(); x.addEventListener('levelchange', send); });
+    if (state.me && b.settings.collect_battery && navigator.getBattery) navigator.getBattery().then(x => { const level = () => ({ p_level: Math.round(x.level * 100) }), send = () => rpc('set_battery', { ...level(), p_charging: x.charging }).catch(() => rpc('set_battery', level())).catch(() => {}); send(); x.addEventListener('levelchange', send); x.addEventListener('chargingchange', send); });
     await render?.(main);
   } catch (e) {
     const err = toError(e);

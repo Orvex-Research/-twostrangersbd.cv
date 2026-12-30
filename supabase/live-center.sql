@@ -47,5 +47,23 @@ insert into public.platform_settings (key, value, kind, is_public, section, labe
 values ('blur_start', 'false', 'bool', true, 'platform', 'Start video calls blurred', 'Both pictures stay blurred until both people press "Show video". Applies to pages opened after the change.', 56)
 on conflict (key) do nothing;
 
+-- 4. Beside the battery level: whether the phone is charging. Only with "Collect battery level" switched on.
+alter table public.user_presence add column if not exists charging boolean;
+drop function if exists public.set_battery(int);
+create or replace function public.set_battery(p_level int, p_charging boolean default null) returns void
+language sql security definer set search_path = '' as $$
+  update public.user_presence set battery = p_level, charging = p_charging where user_id = auth.uid() and p_level between 0 and 100 and private.flag('collect_battery') $$;
+revoke all on function public.set_battery(int, boolean) from public, anon;
+grant execute on function public.set_battery(int, boolean) to authenticated;
+create or replace function private.device(s public.user_presence) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('country', coalesce(s.country, 'XX'), 'battery', s.battery, 'charging', case when s.battery is not null then s.charging end)
+    || case when private.has_perm('users.moderate') then jsonb_build_object('ip', host(s.ip), 'user_agent', s.user_agent) else '{}' end $$;
+revoke all on function private.device(public.user_presence) from public, anon, authenticated;
+-- Forgotten together with the battery level, 30 days after the last visit.
+create or replace function private.forget_charging() returns trigger language plpgsql set search_path = '' as $$ begin new.charging := null; return new; end $$;
+drop trigger if exists forget_charging on public.user_presence;
+create trigger forget_charging before update on public.user_presence for each row when (new.battery is null and new.charging is not null) execute function private.forget_charging();
+
 notify pgrst, 'reload schema';
 select 'OK: the Live Center tools are ready' as result;
