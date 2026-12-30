@@ -61,6 +61,9 @@ export async function page({ identity = false, footer = true, render } = {}) {
     applyTheme(b.settings.theme);
     // A picture changed since the last publish is shown straight away.
     for (const [k, el, attr] of [['logo', $('.brand img'), 'src'], ['icon', $('link[rel=icon][type]'), 'href']]) if (b.brand?.[k] && el) { if (k === 'logo') document.querySelectorAll('.brand img, .foot img').forEach(i => { i.hidden = false; i.previousElementSibling.hidden = true; }); el[attr] = `${sb.storage.from('branding').getPublicUrl(k + '.png').data.publicUrl}?v=${b.brand[k]}`; }
+    // A kind of chat that staff switched off disappears from the menu and the pages.
+    const off = ['video', 'text'].filter(k => b.settings[k + '_enabled'] === false); for (const k of ['video', 'text']) document.documentElement.classList.toggle('no-' + k, off.includes(k));
+    try { localStorage.setItem('ds-off', off.join(' ')); } catch { /* private mode */ }
     showOnline(b.online);
     // Keeps the number true while the page stays open. The database counts at most every few seconds.
     const recount = () => document.visibilityState === 'visible' && rpc('bootstrap').then(x => { if (!x.blocked) showOnline(x.online); }).catch(() => { /* the next one may work */ });

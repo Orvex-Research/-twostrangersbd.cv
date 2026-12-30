@@ -21,7 +21,7 @@ const remote = h('video.remote', { autoplay: true, playsInline: true }), local =
 remote.setAttribute('playsinline', ''); local.setAttribute('playsinline', '');
 const staffPane = h('div.pane.staff-pane', { hidden: true }), flipBtn = h('button.round.flip', { type: 'button', hidden: true, 'aria-label': 'Switch camera', title: 'Switch camera', onclick: act(switchCamera) }, icon('flip'));
 const blank = () => h('div.blank', { 'aria-hidden': 'true' }), youBlank = blank(), themBlank = blank();
-const backdrop = h('video.backdrop', { autoplay: true, playsInline: true, muted: true, 'aria-hidden': 'true', hidden: true }), floats = h('div.floats', { 'aria-hidden': 'true' });
+const backdrop = h('canvas.backdrop', { width: 32, height: 32, 'aria-hidden': 'true', hidden: true }), floats = h('div.floats', { 'aria-hidden': 'true' });
 const you = h('div.pane.you', local, youBlank, flipBtn), them = h('div.pane.them', backdrop, remote, themBlank);
 const peerCard = h('div.peer-card'), peerNote = h('p.peer-note', { hidden: true }), overlay = h('div.overlay', { 'aria-live': 'polite' }), timer = h('span.timer', { hidden: true });
 const thread = new Thread();
@@ -49,6 +49,8 @@ page({ identity: true, render(main) {
   const chat = h('section.chat-panel', { 'aria-label': 'Chat' }, isVideo && h('header', h('h2', 'Chat'), h('button.ghost.square.chat-close', { type: 'button', 'aria-label': 'Close chat', onclick: () => toggleChat(false) }, icon('close'))), !isVideo && h('header.text-head', peerCard, h('span.online.here'), callBtn, timer), thread.el, !isVideo && overlay);
   fill(main, h('div.room', { class: mode }, isVideo && h('section.stage', { 'aria-label': 'Video' }, them, you, floats, peerNote, veilBar, h('div.stage-top', peerCard, timer, h('span.online.here')), staffPane, overlay, controls), chat, !isVideo && controls));
   if (isVideo) movable($('.stage'));
+  // On a phone the picture is small beside an open chat. A tap on it goes back to the call.
+  if (isVideo) for (const type of ['pointerdown', 'click']) $('.stage').addEventListener(type, e => { if (innerWidth >= 900 || !document.body.classList.contains('chat-open')) return; e.stopPropagation(); e.preventDefault(); if (type === 'click') toggleChat(false); }, true);
   thread.close(IDLE);
   show('idle'); showOnline();
   resume();
@@ -90,8 +92,14 @@ function playRemote(ms) {
 // is blurry. Show all of it instead, over a soft copy of itself.
 function fit() {
   const box = them.getBoundingClientRect(), a = remote.videoWidth / remote.videoHeight, b = box.width / box.height, whole = a > 0 && b > 0 && Math.min(a / b, b / a) < .6;
-  remote.classList.toggle('whole', whole); backdrop.hidden = !whole; const src = whole ? remote.srcObject : null;
-  if (backdrop.srcObject !== src) { backdrop.srcObject = src; if (src) backdrop.play().catch(() => {}); }
+  remote.classList.toggle('whole', whole); soften();
+}
+// The soft copy is a tiny still, renewed now and then. A second live video with a blur on it made phones hang.
+let softTimer;
+function soften() {
+  const veiled = !!$('.stage')?.classList.contains('veiled'), on = !!remote.srcObject && (veiled || remote.classList.contains('whole')); backdrop.hidden = !on; clearTimeout(softTimer); if (!on) return;
+  if (remote.videoWidth && document.visibilityState === 'visible') backdrop.getContext('2d').drawImage(remote, 0, 0, 32, 32);
+  softTimer = setTimeout(soften, veiled ? 400 : 1500);
 }
 remote.addEventListener('resize', fit); remote.addEventListener('loadedmetadata', fit); new ResizeObserver(fit).observe(them);
 
@@ -228,7 +236,7 @@ on('to_video', e => {
 const blurs = () => state.boot?.settings.blur_start === true || session?.by_staff === true;
 const veil = { me: false, them: false, timer: 0 }, veilBar = h('div.veil-bar', { hidden: true });
 function drawVeil() {
-  const on = isVideo && !(veil.me && veil.them), stage = $('.stage'); if (!stage) return; stage.classList.toggle('veiled', on); veilBar.hidden = !on || phase !== 'connected'; if (!on) return;
+  const on = isVideo && !(veil.me && veil.them), stage = $('.stage'); if (!stage) return; stage.classList.toggle('veiled', on); soften(); veilBar.hidden = !on || phase !== 'connected'; if (!on) return;
   const name = session?.peer.display_name ?? 'the other person';
   fill(veilBar, h('p', veil.me ? `Waiting for ${name} to agree…` : veil.them ? `${name} would like to see you. The picture is blurred until you both agree.` : 'The picture is blurred until you both agree.'), !veil.me && h('button.primary', { type: 'button', onclick: () => { veil.me = true; tellVeil(); drawVeil(); } }, icon('video'), 'Show video'));
 }
@@ -357,7 +365,7 @@ async function switchCamera() {
     call?.setVideo(track); staff?.call?.setVideo(track); local.srcObject = stream; local.classList.toggle('back', back);
   } catch { toast('The other camera could not be opened.', 'bad'); }
 }
-function teardown() { callEnd(); clearTimeout(offerTimer); clearTimeout(veil.timer); clearTimeout(away); away = null; floats.replaceChildren(); backdrop.srcObject = null; backdrop.hidden = true; staffLeft(); $('[data-banner=staff]')?.remove(); clearInterval(poll); clearInterval(ping); clearTimeout(retry); call?.close(); call = null; remote.srcObject = null; remote.classList.remove('off'); delete peerNote.dataset.media; }
+function teardown() { callEnd(); clearTimeout(offerTimer); clearTimeout(veil.timer); clearTimeout(away); away = null; floats.replaceChildren(); clearTimeout(softTimer); backdrop.hidden = true; staffLeft(); $('[data-banner=staff]')?.remove(); clearInterval(poll); clearInterval(ping); clearTimeout(retry); call?.close(); call = null; remote.srcObject = null; remote.classList.remove('off'); delete peerNote.dataset.media; }
 
 function flip(kind) { if (!stream) return; if (call?.toggle) call.toggle(kind); else stream.getTracks().filter(t => t.kind === kind).forEach(t => { t.enabled = !t.enabled; }); syncDevices(); }
 function syncDevices() {
