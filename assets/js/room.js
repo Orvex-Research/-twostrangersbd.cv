@@ -249,6 +249,7 @@ function ended(reason) {
   if (phase === 'ended' || phase === 'idle' || !session) return;
   const name = session.peer.display_name; run++; last = { ...session, history: [...thread.history] }; teardown();
   thread.close('This chat has ended. It is cleared when you meet someone new.');
+  if (isVideo) toggleChat(false); // the chat closes with the call
   // Straight on to someone new, without a stop in between.
   if (auto && reason !== 'moderation') { if (reason !== 'failed' && reason !== 'blocked') toast(`${name} left.`); search(); return; }
   show('ended', { failed: 'The connection could not be made', timeout: `${name} lost connection`, moderation: 'A moderator ended this chat', blocked: `You blocked ${name}` }[reason] ?? `${name} left the chat`);
