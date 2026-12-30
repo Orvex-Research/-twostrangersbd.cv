@@ -56,14 +56,14 @@ page({ identity: true, render(main) {
 async function resume() {
   let info; try { info = JSON.parse(sessionStorage.getItem(RESUME)); sessionStorage.removeItem(RESUME); } catch { /* nothing kept */ }
   if (!info || info.path !== location.pathname || Date.now() - info.at > RESUME_MS) return;
-  tab = info.tab; const id = ++run; show('searching', 'Getting you back to your chat'); let r;
+  tab = info.tab; const id = ++run; show('searching', info.moved ? 'Taking you to a text chat' : 'Getting you back to your chat'); let r;
   try {
     if (isVideo) { stream = await openCamera({ voice: canSpeak() }); local.srcObject = stream; watchDevices(); syncDevices(); }
     r = await rpc('poll_search', { p_client: tab });
   } catch { r = null; }
   if (id !== run) return;
   if (r?.state !== 'matched' || r.session.id !== info.session) { await stop(); return toast('That chat has ended.'); }
-  startedAt = info.startedAt; greeted = true; connect(r.session); for (const m of info.history) thread.restore(m);
+  startedAt = info.startedAt; greeted = !info.moved; if (info.moved) toast('Our team found someone for you in text chat.'); connect(r.session); for (const m of info.history) thread.restore(m);
 }
 function keepForReload() {
   if (!session || !['connecting', 'connected'].includes(phase)) return;
@@ -219,12 +219,20 @@ on('resync', () => check());
 
 function handle(r, id) {
   if (id !== run || phase !== 'searching') { if (r.state === 'matched' && phase === 'idle') rpc('leave_session', { p_session: r.session.id, p_reason: 'end' }).catch(() => {}); return; }
+  if (r.state === 'matched' && r.session.mode && r.session.mode !== mode) return moveTo(r.session);
   if (r.state === 'matched') connect(r.session);
   else if (r.state === 'replaced') { teardown(); run++; show('idle'); toast('You started a chat in another tab.'); }
   else if (r.state === 'paused') { teardown(); run++; show('idle'); toast('Matching is paused for your profile right now.'); }
   else if (r.state === 'idle') search();
 }
 
+// Staff introduced this person to someone in a text chat: go there and join it.
+function moveTo(s) {
+  if (s.mode !== 'text') return stop(); // never into a video call without pressing Start
+  run++; teardown(); stopStream(stream); stream = null;
+  try { sessionStorage.setItem(RESUME, JSON.stringify({ path: '/text/', session: s.id, tab, at: Date.now(), startedAt: null, history: [], moved: true })); } catch { /* storage is off: the chat ends by itself */ }
+  phase = 'moving'; location.href = '/text/';
+}
 async function connect(s) {
   clearInterval(poll); session = s; const id = run, p = s.peer;
   fill(themBlank, avatar(p, 'big')); fill(peerCard, avatar(p), h('div', h('strong', p.display_name), h('small', [p.gender, p.age].filter(Boolean).join(', ')), p.bio && h('small.bio', p.bio)));

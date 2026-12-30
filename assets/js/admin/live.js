@@ -41,12 +41,13 @@ admin('Live Center', 'live.view', async (body, head) => {
       if (x.seeking !== 'any' && x.seeking !== y.gender) return `${x.display_name} asked to meet: ${x.seeking}. ${y.display_name} is: ${y.gender}.`;
       if (x.seek_country && x.seek_country !== y.country) return `${x.display_name} asked for someone from ${countryName(x.seek_country)}.`;
     }
-    return a.mode !== b.mode ? `They fit, but ${a.display_name} waits for a ${a.mode} chat and ${b.display_name} for a ${b.mode} chat. Invite one of them to the other page. They meet when that person agrees and presses Start there.` : '';
+    return a.mode !== b.mode ? `They fit, but ${a.display_name} waits for a ${a.mode} chat and ${b.display_name} for a ${b.mode} chat. You can connect them in a text chat at once. For video, invite the other one: a camera opens only when its owner presses Start.` : '';
   }
   // Nobody is moved, and no camera opens, without a yes from the person.
   function offers() {
     const [a, b] = [...picked.keys()].map(id => d.queue.find(q => q.id === id)); if (!a || !b || a.mode === b.mode || !can('support.handle') || !clash().startsWith('They fit')) return null;
-    return h('div.row', [[a, b.mode], [b, a.mode]].map(([p, mode]) => { const key = p.id + mode, done = asked.has(key);
+    const now = h('button.small.primary', { type: 'button', onclick: act(async () => { await rpc('admin_connect_text', { p_a: a.id, p_b: b.id }); picked.clear(); toast('Connected in a text chat.'); await run(); }) }, icon('link'), 'Connect now in text');
+    return h('div.row', now, [[a, b.mode], [b, a.mode]].filter(([, mode]) => mode === 'video').map(([p, mode]) => { const key = p.id + mode, done = asked.has(key);
       return h('button.small', { type: 'button', disabled: done, onclick: act(async () => { await rpc('admin_nudge', { p_user: p.id, p_mode: mode }); asked.add(key); setTimeout(() => asked.delete(key), 600000); toast(`${p.display_name} was invited to the ${mode} chat.`); draw(); }) }, icon(mode === 'video' ? 'video' : 'text'), done ? `${p.display_name} was invited` : `Invite ${p.display_name} to ${mode}`); }));
   }
   // Says plainly what someone is doing: which kind of chat, and with whom.
