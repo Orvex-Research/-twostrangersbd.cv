@@ -45,7 +45,7 @@ page({ identity: true, render(main) {
   thread.setSharing({ photo: s.photo_sharing_enabled, voice: s.voice_notes_enabled && canSpeak() }); thread.micTrack = () => stream?.getAudioTracks()[0];
   if (s.word_filter_enabled) thread.filter = { list: s.bad_words, hit: async word => { const x = await rpc('filter_hit', { p_word: word }); return x.blocked ? null : x.left === 0 ? `That word is not allowed. The next time blocks you for ${s.word_filter_minutes} minutes.` : 'That word is not allowed, so the message was not sent.'; } };
   const chat = h('section.chat-panel', { 'aria-label': 'Chat' }, isVideo && h('header', h('h2', 'Chat'), h('button.ghost.square.chat-close', { type: 'button', 'aria-label': 'Close chat', onclick: () => toggleChat(false) }, icon('close'))), !isVideo && h('header.text-head', peerCard, h('span.online.here'), timer), thread.el, !isVideo && overlay);
-  fill(main, h('div.room', { class: mode }, isVideo && h('section.stage', { 'aria-label': 'Video' }, them, you, floats, peerNote, h('div.stage-top', peerCard, timer, h('span.online.here')), staffPane, overlay, controls), chat, !isVideo && controls));
+  fill(main, h('div.room', { class: mode }, isVideo && h('section.stage', { 'aria-label': 'Video' }, them, you, floats, peerNote, veilBar, h('div.stage-top', peerCard, timer, h('span.online.here')), staffPane, overlay, controls), chat, !isVideo && controls));
   if (isVideo) movable($('.stage'));
   thread.close(IDLE);
   show('idle'); showOnline();
@@ -63,11 +63,12 @@ async function resume() {
   } catch { r = null; }
   if (id !== run) return;
   if (r?.state !== 'matched' || r.session.id !== info.session) { await stop(); return toast('That chat has ended.'); }
+  if (info.clear) { resetVeil(true); veil.keep = true; }
   startedAt = info.startedAt; greeted = !info.moved; if (info.moved) toast('Our team found someone for you in text chat.'); connect(r.session); for (const m of info.history) thread.restore(m);
 }
 function keepForReload() {
   if (!session || !['connecting', 'connected'].includes(phase)) return;
-  try { sessionStorage.setItem(RESUME, JSON.stringify({ path: location.pathname, session: session.id, tab, at: Date.now(), startedAt, history: thread.history.slice(-100) })); } catch { /* storage is off */ }
+  try { sessionStorage.setItem(RESUME, JSON.stringify({ path: location.pathname, session: session.id, tab, at: Date.now(), startedAt, clear: veil.me && veil.them, history: thread.history.slice(-100) })); } catch { /* storage is off */ }
   call?.tell({ t: 'away' }); beacon('session_away', { p_session: session.id });
 }
 // The other person closed or reloaded their page. Wait for them briefly, then move on.
@@ -152,7 +153,7 @@ function show(next, detail) {
   // The site's menu steps aside during a call and returns afterwards.
   document.body.classList.toggle('immersive', busy);
   c.chat.disabled = !session; controls.hidden = phase === 'idle';
-  overlay.hidden = phase === 'connected' || (!isVideo && phase === 'ended');
+  overlay.hidden = phase === 'connected' || (!isVideo && phase === 'ended'); drawVeil();
   arrange();
   if (!live) { timer.hidden = true; clearInterval(clock); peerNote.hidden = true; }
   if (!session) { peerCard.replaceChildren(); fill(themBlank, icon('user')); }
@@ -180,15 +181,32 @@ async function start() {
   seen.start = true; await search();
 }
 function watchDevices() { stream.getTracks().forEach(t => { t.onended = () => { if (['connected', 'connecting', 'searching'].includes(phase)) { stop(); toast('Your camera or microphone was disconnected.', 'bad'); } }; }); }
-async function search(detail) {
-  startedAt = null; greeted = false;
+async function search(detail, anyone) {
+  startedAt = null; greeted = false; clearTimeout(offerTimer);
   const id = ++run; teardown(); session = null; unread = 0; chatBadge.hidden = true; thread.close('');
   show('searching', detail);
   if (!await sponsor(id) || id !== run) return; if (overlay.querySelector('.sponsor')) show('searching', detail);
-  try { handle(await rpc('start_search', { p_mode: mode, p_seeking: seeking, p_client: tab, ...(country && state.boot.settings.country_matching_enabled ? { p_country: country } : {}) }), id); }
+  try { handle(await rpc('start_search', { p_mode: mode, p_seeking: anyone ? 'any' : seeking, p_client: tab, ...(country && state.boot.settings.country_matching_enabled ? { p_country: country } : {}) }), id); }
   catch (e) { if (id === run) { show('idle'); toast(e.message, 'bad'); } return; }
+  if (!anyone && seeking !== 'any' && state.boot.settings.any_matching_enabled) offerTimer = setTimeout(() => offerAnyone(id), 30000);
   if (id === run && phase === 'searching') poll = setInterval(() => check(id), 3000 + Math.random() * 1000);
 }
+// After half a minute without anyone who fits: meet anyone, for this one search.
+let offerTimer;
+function offerAnyone(id) {
+  const box = overlay.querySelector('.searching'); if (id !== run || phase !== 'searching' || !box || adOpen) return;
+  const offer = h('div.offer', h('p', 'Nobody who fits your choice is free right now. Would you like to meet anyone?'), h('div.row', h('button.primary', { type: 'button', onclick: act(() => search(undefined, true)) }, 'Meet anyone'), h('button', { type: 'button', onclick: () => offer.remove() }, 'Keep waiting')));
+  box.append(offer);
+}
+// The other person's picture stays blurred until both have agreed to see each other.
+const veil = { me: false, them: false, timer: 0 }, veilBar = h('div.veil-bar', { hidden: true });
+function drawVeil() {
+  const on = isVideo && !(veil.me && veil.them), stage = $('.stage'); if (!stage) return; stage.classList.toggle('veiled', on); veilBar.hidden = !on || phase !== 'connected'; if (!on) return;
+  const name = session?.peer.display_name ?? 'the other person';
+  fill(veilBar, h('p', veil.me ? `Waiting for ${name} to agree…` : veil.them ? `${name} would like to see you. The picture is blurred until you both agree.` : 'The picture is blurred until you both agree.'), !veil.me && h('button.primary', { type: 'button', onclick: () => { veil.me = true; tellVeil(); drawVeil(); } }, icon('video'), 'Show video'));
+}
+const tellVeil = () => call?.tell({ t: 'blur', ok: veil.me });
+function resetVeil(open = false) { clearTimeout(veil.timer); veil.me = veil.them = open; drawVeil(); }
 // The site's own ad, shown only between chats and only as staff set it. Google ads may never appear here.
 const seen = { skips: 0, people: 0, start: false }; let adOpen = false;
 function adDue(s) {
@@ -237,6 +255,7 @@ async function connect(s) {
   clearInterval(poll); session = s; const id = run, p = s.peer;
   fill(themBlank, avatar(p, 'big')); fill(peerCard, avatar(p), h('div', h('strong', p.display_name), h('small', [p.gender, p.age].filter(Boolean).join(', ')), p.bio && h('small.bio', p.bio)));
   thread.clear(); thread.peer = p.display_name; thread.close(''); thread.visible = !isVideo || innerWidth >= 900 || document.body.classList.contains('chat-open');
+  if (!veil.keep) resetVeil(); veil.keep = false;
   let up = false;
   const beat = async () => { try { const r = await rpc('session_ping', { p_session: s.id, p_connected: up }); if (!r.active && session?.id === s.id && id === run && ['connecting', 'connected'].includes(phase)) ended('timeout'); } catch { /* retried */ } };
   ping = setInterval(beat, 25000);
@@ -244,7 +263,8 @@ async function connect(s) {
   show('connecting');
   call = new Call({ client: sb, topic: `session:${s.id}`, caller: s.caller, ice: s.ice, stream,
     onremote: playRemote,
-    onchat: raw => { if (raw === '{"t":"away"}') peerAway(); else thread.receive(raw); }, onopen: () => { if (id === run) { thread.open(link); if (greeted) return; greeted = true; thread.suggest(); if (!isVideo) { thread.note(`You are chatting with ${p.display_name}. Say hello.`); thread.input.focus(); } } },
+    onchat: raw => { if (raw === '{"t":"away"}') return peerAway(); if (isVideo && typeof raw === 'string' && raw.startsWith('{"t":"blur"')) { clearTimeout(veil.timer); veil.them = raw === '{"t":"blur","ok":true}'; return drawVeil(); } thread.receive(raw); }, onopen: () => { if (id === run) { thread.open(link); if (isVideo) { tellVeil(); clearTimeout(veil.timer); veil.timer = setTimeout(() => { veil.them = true; drawVeil(); }, 5000); } // a page opened before this feature never answers
+      if (greeted) return; greeted = true; thread.suggest(); if (!isVideo) { thread.note(`You are chatting with ${p.display_name}. Say hello.`); thread.input.focus(); } } },
     onpeer: (kind, d) => { remote.classList.toggle('off', !d.video); peerNote.dataset.media = !d.video ? 'Camera off' + (d.audio ? '' : ', muted') : d.audio ? '' : 'Muted'; peerNote.textContent = peerNote.dataset.media; peerNote.hidden = !peerNote.textContent; },
     onstate: st => { if (id !== run) return;
       if (st === 'connected') { connected(); peerNote.textContent = peerNote.dataset.media ?? ''; peerNote.hidden = !peerNote.textContent; }
@@ -308,7 +328,7 @@ async function switchCamera() {
     call?.setVideo(track); staff?.call?.setVideo(track); local.srcObject = stream; local.classList.toggle('back', back);
   } catch { toast('The other camera could not be opened.', 'bad'); }
 }
-function teardown() { clearTimeout(away); away = null; floats.replaceChildren(); backdrop.srcObject = null; backdrop.hidden = true; staffLeft(); $('[data-banner=staff]')?.remove(); clearInterval(poll); clearInterval(ping); clearTimeout(retry); call?.close(); call = null; remote.srcObject = null; remote.classList.remove('off'); delete peerNote.dataset.media; }
+function teardown() { clearTimeout(offerTimer); clearTimeout(veil.timer); clearTimeout(away); away = null; floats.replaceChildren(); backdrop.srcObject = null; backdrop.hidden = true; staffLeft(); $('[data-banner=staff]')?.remove(); clearInterval(poll); clearInterval(ping); clearTimeout(retry); call?.close(); call = null; remote.srcObject = null; remote.classList.remove('off'); delete peerNote.dataset.media; }
 
 function flip(kind) { if (!stream) return; if (call?.toggle) call.toggle(kind); else stream.getTracks().filter(t => t.kind === kind).forEach(t => { t.enabled = !t.enabled; }); syncDevices(); }
 function syncDevices() {
