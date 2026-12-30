@@ -132,6 +132,7 @@ export const ensureProfile = () => state.me.onboarded ? Promise.resolve(true) : 
 export function seekPicker(value, onchange) {
   const s = state.boot.settings, options = [...(s.any_matching_enabled ? [['any', 'Anyone']] : []), ...state.boot.genders.filter(g => g.seek).map(g => [g.code, g.label])];
   if (!options.some(o => o[0] === value)) { value = options[0]?.[0]; onchange(value); }
+  if (options.length < 2) return null; // nothing to choose
   return h('fieldset.segments', h('legend', 'I want to meet'), h('div', { class: options.length === 4 ? 'four' : '' }, options.map(([v, l]) => h('label', h('input', { type: 'radio', name: 'seek', value: v, checked: v === value, onchange: () => onchange(v) }), h('span', l)))));
 }
 

@@ -200,7 +200,8 @@ async function search(detail, anyone) {
   show('searching', detail);
   if (!await sponsor(id) || id !== run) return; if (overlay.querySelector('.sponsor')) show('searching', detail);
   try { handle(await rpc('start_search', { p_mode: mode, p_seeking: anyone ? 'any' : seeking, p_client: tab, ...(country && state.boot.settings.country_matching_enabled ? { p_country: country } : {}) }), id); }
-  catch (e) { if (id === run) { show('idle'); toast(e.message, 'bad'); } return; }
+  catch (e) { if (id !== run) return; if (e.code === 'SEEK_DISABLED' && !anyone && seeking !== 'any' && state.boot.settings.any_matching_enabled) { seeking = 'any'; return search(detail); } // that choice was switched off meanwhile
+    show('idle'); toast(e.message, 'bad'); return; }
   if (!anyone && seeking !== 'any' && state.boot.settings.any_matching_enabled) offerTimer = setTimeout(() => offerAnyone(id), 30000);
   if (id === run && phase === 'searching') poll = setInterval(() => check(id), 3000 + Math.random() * 1000);
 }
