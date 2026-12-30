@@ -216,3 +216,6 @@ button, .button { transition: background .25s ease, color .25s ease, transform .
 .room.video .quote span, .room.video .reply-bar span { max-width: 230px; }
 /* The phone keyboard is open: the chat fills the space above it and the call buttons step aside. */
 .kb .room-page .top, .kb .room > .controls, .kb .stage .controls { display: none; } .kb .room { height: var(--vvh) !important; transition: none !important; } .kb .room.video .chat-panel { height: calc(var(--vvh) * .82); } .kb .room.text .text-head { min-height: 52px; padding-block: .4rem !important; }
+/* Pulling a message sideways to reply */
+.bubbles li.mine, .bubbles li.theirs { position: relative; touch-action: pan-y; transition: transform .2s; } .bubbles li.pulled { transition: none; animation: none; user-select: none; -webkit-user-select: none; cursor: grabbing; } .bubbles li.pulled::before { content: '↩'; position: absolute; top: .3rem; width: 30px; height: 30px; line-height: 30px; text-align: center; border-radius: 50%; background: var(--fill, rgb(130 130 150 / .25)); opacity: .45; } .bubbles li.pulled[data-side=right]::before { right: calc(100% + 8px); } .bubbles li.pulled[data-side=left]::before { left: calc(100% + 8px); } .bubbles li.pulled.far::before { opacity: 1; background: var(--accent, #2f8bff); color: #fff; }
+.bubbles { overflow-x: hidden; }

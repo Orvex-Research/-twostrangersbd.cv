@@ -98,6 +98,18 @@ export class Thread {
     this.bar.replaceChildren(h('div', h('b', kind === 'editing' ? 'Edit your message' : 'Reply to ' + (item.mine ? 'yourself' : this.name(item))), h('span', item.text)), h('button.ghost.square', { type: 'button', 'aria-label': 'Cancel', onclick: () => { this.cancel(); this.input.focus(); } }, icon('close')));
     this.bar.hidden = false; this.input.focus();
   }
+  // Pull a message to either side, with a finger or the mouse, to reply to it.
+  swipe(li, item) {
+    let x0 = 0, y0 = 0, id = null, on = false; const FAR = 48, MAX_PULL = 72;
+    const end = go => { if (id === null) return; id = null; if (!on) return; on = false; li.classList.remove('pulled', 'far'); li.style.transform = ''; if (go) this.start('reply', item); };
+    li.addEventListener('pointerdown', e => { if (!this.link || e.button || !e.isPrimary || e.target.closest('button, a, audio')) return; id = e.pointerId; x0 = e.clientX; y0 = e.clientY; });
+    li.addEventListener('pointermove', e => {
+      if (e.pointerId !== id) return; const x = e.clientX - x0, y = e.clientY - y0;
+      if (!on) { if (Math.abs(y) > 10 && Math.abs(y) > Math.abs(x)) { id = null; return; } if (Math.abs(x) < 10) return; on = true; li.setPointerCapture(id); li.classList.add('pulled'); li.style.animation = 'none'; getSelection()?.removeAllRanges(); }
+      e.preventDefault(); li.dataset.side = x > 0 ? 'right' : 'left'; li.style.transform = `translateX(${Math.max(-MAX_PULL, Math.min(MAX_PULL, x))}px)`; li.classList.toggle('far', Math.abs(x) >= FAR);
+    });
+    li.addEventListener('pointerup', () => end(li.classList.contains('far'))); li.addEventListener('pointercancel', () => end(false));
+  }
   cancel() { if (this.editing) this.input.value = ''; this.reply = this.editing = null; this.bar.hidden = true; }
   // The first wording stays in the copy that a report can carry, so nobody can edit abuse away.
   change(id, body) {
@@ -109,7 +121,7 @@ export class Thread {
   row(mine, nodes, body, who, extra, more = {}) {
     this.starters.hidden = true; this.onrow?.(mine, body, who); const at = new Date().toISOString(), row = { mine, body: who ? `${who.name}: ${body}` : body, at }; this.history.push(row);
     const re = more.re, item = more.id && { id: more.id, wire: more.wire, mine, text: body, who, row, p: nodes[0] }; if (item) { this.items.set(item.id, item); Object.assign(row, { id: item.id, wire: item.wire, text: body, re: re?.wire }); }
-    const tool = (text, kind) => h('button.tool', { type: 'button', onmousedown: e => e.preventDefault(), onclick: () => this.link && this.start(kind, item) }, text), li = h('li', { class: mine ? 'mine' : 'theirs' }, re && h('div.quote', { 'data-of': re.id }, h('b', this.name(re)), h('span', re.text)), nodes, h('small', time(at), item && h('span.edited'), extra && [' ', extra], item && [' ', tool('Reply', 'reply'), mine && tool('Edit', 'editing')], mine && [' ', h('span.tick')])); if (item) item.li = li;
+    const tool = (text, kind) => h('button.tool', { type: 'button', onmousedown: e => e.preventDefault(), onclick: () => this.link && this.start(kind, item) }, text), li = h('li', { class: mine ? 'mine' : 'theirs' }, re && h('div.quote', { 'data-of': re.id }, h('b', this.name(re)), h('span', re.text)), nodes, h('small', time(at), item && h('span.edited'), extra && [' ', extra], item && [' ', tool('Reply', 'reply'), mine && tool('Edit', 'editing')], mine && [' ', h('span.tick')])); if (item) { item.li = li; this.swipe(li, item); }
     if (this.history.length > 500) { this.history.shift(); this.list.firstChild?.remove(); }
     this.showTyping(false); this.list.append(li); this.end();
   }
