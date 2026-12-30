@@ -65,5 +65,42 @@ create or replace function private.forget_charging() returns trigger language pl
 drop trigger if exists forget_charging on public.user_presence;
 create trigger forget_charging before update on public.user_presence for each row when (new.battery is null and new.charging is not null) execute function private.forget_charging();
 
+-- 5. From a text chat to a video call, only after both people have said yes. The database keeps count.
+insert into public.platform_settings (key, value, kind, is_public, section, label, help, sort_order) values
+  ('chat_in_video', 'true', 'bool', true, 'platform', 'Chat inside video calls', 'Off: a video call has no text chat, photos or voice messages. Applies to pages opened after the change.', 31),
+  ('call_from_text', 'true', 'bool', true, 'platform', 'Video call from a text chat', 'Shows a camera button in text chats. The call starts only when both people agree.', 32)
+on conflict (key) do nothing;
+alter table public.video_sessions add column if not exists video_yes uuid[] not null default '{}';
+alter table public.video_sessions add column if not exists video_asked_at timestamptz;
+create or replace function public.session_want_video(p_session uuid, p_yes boolean) returns text
+language plpgsql security definer set search_path = '' as $$
+declare me public.profiles; s public.video_sessions; v_peer uuid;
+begin
+  me := private.require_user();
+  perform private.rate_limit('want_video', 30, 300);
+  select * into s from public.video_sessions where id = p_session and status <> 'ended' for update;
+  if not found or not exists (select 1 from public.active_session_members where session_id = p_session and user_id = me.id) then perform private.fail('NOT_FOUND'); end if;
+  if s.mode = 'video' then return 'video'; end if;
+  v_peer := case when s.user_a = me.id then s.user_b else s.user_a end;
+  if not p_yes then
+    update public.video_sessions set video_yes = '{}', video_asked_at = null where id = p_session;
+    if s.video_yes <> '{}' then perform private.push(v_peer, 'video_no', jsonb_build_object('session_id', p_session)); end if;
+    return 'no';
+  end if;
+  if not private.flag('video_enabled') or not private.flag('call_from_text') then perform private.fail('MODE_DISABLED'); end if;
+  -- A yes counts for one minute.
+  if v_peer = any (s.video_yes) and s.video_asked_at > now() - interval '60 seconds' then
+    update public.video_sessions set mode = 'video', video_yes = array[me.id, v_peer] where id = p_session;
+    perform private.push(me.id, 'to_video', jsonb_build_object('session_id', p_session));
+    perform private.push(v_peer, 'to_video', jsonb_build_object('session_id', p_session));
+    return 'video';
+  end if;
+  update public.video_sessions set video_yes = array[me.id], video_asked_at = now() where id = p_session;
+  perform private.push(v_peer, 'video_ask', jsonb_build_object('session_id', p_session));
+  return 'asked';
+end $$;
+revoke all on function public.session_want_video(uuid, boolean) from public, anon;
+grant execute on function public.session_want_video(uuid, boolean) to authenticated;
+
 notify pgrst, 'reload schema';
 select 'OK: the Live Center tools are ready' as result;

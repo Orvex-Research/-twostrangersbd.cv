@@ -44,7 +44,9 @@ page({ identity: true, render(main) {
   const s = state.boot.settings;
   thread.setSharing({ photo: s.photo_sharing_enabled, voice: s.voice_notes_enabled && canSpeak() }); thread.micTrack = () => stream?.getAudioTracks()[0];
   if (s.word_filter_enabled) thread.filter = { list: s.bad_words, hit: async word => { const x = await rpc('filter_hit', { p_word: word }); return x.blocked ? null : x.left === 0 ? `That word is not allowed. The next time blocks you for ${s.word_filter_minutes} minutes.` : 'That word is not allowed, so the message was not sent.'; } };
-  const chat = h('section.chat-panel', { 'aria-label': 'Chat' }, isVideo && h('header', h('h2', 'Chat'), h('button.ghost.square.chat-close', { type: 'button', 'aria-label': 'Close chat', onclick: () => toggleChat(false) }, icon('close'))), !isVideo && h('header.text-head', peerCard, h('span.online.here'), timer), thread.el, !isVideo && overlay);
+  noChat = isVideo && s.chat_in_video === false; document.body.classList.toggle('no-chat', noChat); c.chat.hidden = noChat;
+  callBtn.hidden = !s.call_from_text || s.video_enabled === false;
+  const chat = h('section.chat-panel', { 'aria-label': 'Chat' }, isVideo && h('header', h('h2', 'Chat'), h('button.ghost.square.chat-close', { type: 'button', 'aria-label': 'Close chat', onclick: () => toggleChat(false) }, icon('close'))), !isVideo && h('header.text-head', peerCard, h('span.online.here'), callBtn, timer), thread.el, !isVideo && overlay);
   fill(main, h('div.room', { class: mode }, isVideo && h('section.stage', { 'aria-label': 'Video' }, them, you, floats, peerNote, veilBar, h('div.stage-top', peerCard, timer, h('span.online.here')), staffPane, overlay, controls), chat, !isVideo && controls));
   if (isVideo) movable($('.stage'));
   thread.close(IDLE);
@@ -56,9 +58,9 @@ page({ identity: true, render(main) {
 async function resume() {
   let info; try { info = JSON.parse(sessionStorage.getItem(RESUME)); sessionStorage.removeItem(RESUME); } catch { /* nothing kept */ }
   if (!info || info.path !== location.pathname || Date.now() - info.at > RESUME_MS) return;
-  tab = info.tab; const id = ++run; show('searching', info.moved ? 'Taking you to a text chat' : 'Getting you back to your chat'); let r;
+  tab = info.tab; const id = ++run; show('searching', info.toVideo ? 'Starting the video call' : info.moved ? 'Taking you to a text chat' : 'Getting you back to your chat'); let r;
   try {
-    if (isVideo) { stream = await openCamera({ voice: canSpeak() }); local.srcObject = stream; watchDevices(); syncDevices(); }
+    if (isVideo) { stream = await openCamera({ voice: canSpeak() }).catch(e => { if (!info.toVideo) throw e; toast(`${e.message} You can still see and hear the other person.`, 'bad'); return new MediaStream(); }); local.srcObject = stream; watchDevices(); syncDevices(); }
     r = await rpc('poll_search', { p_client: tab });
   } catch { r = null; }
   if (id !== run) return;
@@ -157,8 +159,8 @@ function show(next, detail) {
   arrange();
   if (!live) { timer.hidden = true; clearInterval(clock); peerNote.hidden = true; }
   if (!session) { peerCard.replaceChildren(); fill(themBlank, icon('user')); }
-  const startBtn = (label = 'Start') => h('button.primary.start', { type: 'button', onclick: act(start) }, icon(isVideo ? 'video' : 'text'), label);
-  if (phase === 'idle') fill(overlay, h('div.card.lobby', h('div.lobby-form', h('h1', isVideo ? 'Random video chat' : 'Random text chat'), h('p', isVideo ? 'You will be connected to someone at random, anywhere in the world. Your camera starts when you press Start.' : 'You will be connected to someone at random, anywhere in the world.'),
+  const startBtn = (label = 'Start') => h('button.primary.start', { type: 'button', disabled: state.boot?.settings[mode + '_enabled'] === false, onclick: act(start) }, icon(isVideo ? 'video' : 'text'), label);
+  if (phase === 'idle') fill(overlay, h('div.card.lobby', h('div.lobby-form', h('h1', isVideo ? 'Random video chat' : 'Random text chat'), state.boot?.settings[mode + '_enabled'] === false && h('p.closed', isVideo ? 'Video chat is switched off right now. ' : 'Text chat is switched off right now. ', state.boot.settings[(isVideo ? 'text' : 'video') + '_enabled'] !== false && h('a', { href: isVideo ? '/text/' : '/video/' }, isVideo ? 'Try text chat' : 'Try video chat')), h('p', isVideo ? 'You will be connected to someone at random, anywhere in the world. Your camera starts when you press Start.' : 'You will be connected to someone at random, anywhere in the world.'),
     seekPicker(seeking, v => { seeking = v; }), countryPicker(), startBtn(), autoLabel, h('p.fine', isVideo ? ['Calls are not recorded. ', h('a', { href: '/safety/' }, 'Stay safe on camera')] : h('a', { href: '/safety/' }, 'Safety guidelines'))), h('div.lobby-art', { 'aria-hidden': 'true' }, h('img', { src: '/assets/img/person-a.svg', alt: '' }), h('img', { src: '/assets/img/person-b.svg', alt: '' }))));
   if (phase === 'searching') fill(overlay, h('div.searching', radar(), h('h1', detail ?? 'Connecting you with someone new'), h('div.dots3', { 'aria-hidden': 'true' }, h('i'), h('i'), h('i'))));
   if (phase === 'connecting') { overlay.querySelector('.radar')?.classList.add('found'); if (!overlay.querySelector('.searching')) fill(overlay, h('div.searching', radar(), h('h1', 'Connecting you with someone new'), h('div.dots3', h('i'), h('i'), h('i')))); }
@@ -198,6 +200,29 @@ function offerAnyone(id) {
   const offer = h('div.offer', h('p', 'Nobody who fits your choice is free right now. Would you like to meet anyone?'), h('div.row', h('button.primary', { type: 'button', onclick: act(() => search(undefined, true)) }, 'Meet anyone'), h('button', { type: 'button', onclick: () => offer.remove() }, 'Keep waiting')));
   box.append(offer);
 }
+// From a text chat to a video call. Both must say yes; the database checks that.
+let noChat = false, askTimer, asking = false;
+const callBtn = h('button.round.to-video', { type: 'button', hidden: true, 'aria-label': 'Ask for a video call', title: 'Video call', onclick: act(() => askVideo()) }, icon('video'));
+const callBox = (text, ...buttons) => { $('.call-ask')?.remove(); const box = h('div.call-ask', { role: 'alertdialog', 'aria-label': 'Video call' }, h('p', text), h('div.row', buttons)); $('.text-head')?.after(box); return box; };
+const callEnd = text => { clearTimeout(askTimer); $('.call-ask')?.remove(); asking = false; if (text) toast(text); };
+async function askVideo() {
+  const s = session; if (isVideo || phase !== 'connected' || !s || asking) return; const name = s.peer.display_name, off = () => rpc('session_want_video', { p_session: s.id, p_yes: false }).catch(() => {});
+  if (await rpc('session_want_video', { p_session: s.id, p_yes: true }) !== 'asked' || session !== s) return; // both had asked at the same moment
+  asking = true; callBox(`Waiting for ${name} to accept the video call…`, h('button', { type: 'button', onclick: act(async () => { callEnd(); await off(); }) }, 'Cancel'));
+  clearTimeout(askTimer); askTimer = setTimeout(() => { if (session !== s) return; callEnd(`${name} did not answer.`); off(); }, 40000);
+}
+on('video_ask', e => {
+  const s = session; if (isVideo || !s || e.session_id !== s.id) return; clearTimeout(askTimer);
+  const say = yes => act(async () => { await rpc('session_want_video', { p_session: s.id, p_yes: yes }); if (!yes) callEnd(); });
+  callBox(`${s.peer.display_name} would like to switch to a video call. Your camera and microphone open only if you accept.`, h('button.primary', { type: 'button', onclick: say(true) }, icon('video'), 'Accept'), h('button', { type: 'button', onclick: say(false) }, 'Decline'));
+  askTimer = setTimeout(() => callEnd(), 45000);
+});
+on('video_no', e => { if (e.session_id === session?.id) callEnd(asking ? `${session.peer.display_name} would rather keep writing.` : 'The video call was cancelled.'); });
+on('to_video', e => {
+  const s = session; if (isVideo || !s || e.session_id !== s.id) return; callEnd();
+  try { sessionStorage.setItem(RESUME, JSON.stringify({ path: '/video/', session: s.id, tab, at: Date.now(), startedAt, clear: true, toVideo: true, history: thread.history.slice(-100) })); } catch { return toast('This browser blocks the storage a video call needs.', 'bad'); }
+  run++; phase = 'moving'; teardown(); location.href = '/video/';
+});
 // The other person's picture stays blurred until both have agreed to see each other.
 // This is so in every call that staff arranged, and in all calls if staff switched it on in the settings.
 const blurs = () => state.boot?.settings.blur_start === true || session?.by_staff === true;
@@ -266,7 +291,7 @@ async function connect(s) {
   show('connecting');
   call = new Call({ client: sb, topic: `session:${s.id}`, caller: s.caller, ice: s.ice, stream,
     onremote: playRemote,
-    onchat: raw => { if (raw === '{"t":"away"}') return peerAway(); if (isVideo && typeof raw === 'string' && raw.startsWith('{"t":"blur"')) { if (!blurs()) return; clearTimeout(veil.timer); veil.them = raw === '{"t":"blur","ok":true}'; return drawVeil(); } thread.receive(raw); }, onopen: () => { if (id === run) { thread.open(link); if (isVideo) { tellVeil(); clearTimeout(veil.timer); veil.timer = setTimeout(() => { veil.them = true; drawVeil(); }, 5000); } // a page opened before this feature never answers
+    onchat: raw => { if (raw === '{"t":"away"}') return peerAway(); if (isVideo && typeof raw === 'string' && raw.startsWith('{"t":"blur"')) { if (!blurs()) return; clearTimeout(veil.timer); veil.them = raw === '{"t":"blur","ok":true}'; return drawVeil(); } if (!noChat) thread.receive(raw); }, onopen: () => { if (id === run) { thread.open(link); if (isVideo) { tellVeil(); clearTimeout(veil.timer); veil.timer = setTimeout(() => { veil.them = true; drawVeil(); }, 5000); } // a page opened before this feature never answers
       if (greeted) return; greeted = true; thread.suggest(); if (!isVideo) { thread.note(`You are chatting with ${p.display_name}. Say hello.`); thread.input.focus(); } } },
     onpeer: (kind, d) => { remote.classList.toggle('off', !d.video); peerNote.dataset.media = !d.video ? 'Camera off' + (d.audio ? '' : ', muted') : d.audio ? '' : 'Muted'; peerNote.textContent = peerNote.dataset.media; peerNote.hidden = !peerNote.textContent; },
     onstate: st => { if (id !== run) return;
@@ -281,6 +306,7 @@ function ended(reason) {
   const name = session.peer.display_name; run++; last = { ...session, history: [...thread.history] }; teardown();
   thread.close('This chat has ended. It is cleared when you meet someone new.');
   if (isVideo) toggleChat(false); // the chat closes with the call
+  callEnd();
   // Straight on to someone new, without a stop in between.
   if (auto && reason !== 'moderation') { if (reason !== 'failed' && reason !== 'blocked') toast(`${name} left.`); search(); return; }
   show('ended', { failed: 'The connection could not be made', timeout: `${name} lost connection`, moderation: 'A moderator ended this chat', blocked: `You blocked ${name}` }[reason] ?? `${name} left the chat`);
@@ -331,7 +357,7 @@ async function switchCamera() {
     call?.setVideo(track); staff?.call?.setVideo(track); local.srcObject = stream; local.classList.toggle('back', back);
   } catch { toast('The other camera could not be opened.', 'bad'); }
 }
-function teardown() { clearTimeout(offerTimer); clearTimeout(veil.timer); clearTimeout(away); away = null; floats.replaceChildren(); backdrop.srcObject = null; backdrop.hidden = true; staffLeft(); $('[data-banner=staff]')?.remove(); clearInterval(poll); clearInterval(ping); clearTimeout(retry); call?.close(); call = null; remote.srcObject = null; remote.classList.remove('off'); delete peerNote.dataset.media; }
+function teardown() { callEnd(); clearTimeout(offerTimer); clearTimeout(veil.timer); clearTimeout(away); away = null; floats.replaceChildren(); backdrop.srcObject = null; backdrop.hidden = true; staffLeft(); $('[data-banner=staff]')?.remove(); clearInterval(poll); clearInterval(ping); clearTimeout(retry); call?.close(); call = null; remote.srcObject = null; remote.classList.remove('off'); delete peerNote.dataset.media; }
 
 function flip(kind) { if (!stream) return; if (call?.toggle) call.toggle(kind); else stream.getTracks().filter(t => t.kind === kind).forEach(t => { t.enabled = !t.enabled; }); syncDevices(); }
 function syncDevices() {
