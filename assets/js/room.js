@@ -216,7 +216,7 @@ function offerAnyone(id) {
 async function nudityFound() {
   if (stream?.getVideoTracks().some(t => t.enabled)) flip('video');
   const r = await rpc('nudity_hit').catch(() => null); if (r?.blocked) return; // the account message takes over from here
-  dialog({ title: 'Your camera was switched off', body: h('div', h('p', 'It looked as if there was nudity on your camera, which is not allowed here.'), h('p', r?.left > 0 ? 'This is a warning. If it happens again, your account may be paused.' : 'If it happens again, your account will be paused.'), h('p', h('small', 'Your own device checked this and no picture was sent. If it was a mistake, turn the camera on again, or ', h('a', { href: '/support/', target: '_blank' }, 'tell us'), '.'))), actions: [{ label: 'I understand', cls: 'primary' }] });
+  dialog({ title: 'Your camera was switched off', body: h('div', h('p', 'It looked as if there was nudity on your camera, which is not allowed here.'), h('p', h('strong', r?.life ? 'This is a warning. The next time, your account will be banned for good.' : 'This is a warning. The next time, your account will be paused.')), h('p', h('small', 'Your own device checked this and no picture was sent. If it was a mistake, turn the camera on again, or ', h('a', { href: '/support/', target: '_blank' }, 'tell us'), '.'))), actions: [{ label: 'I understand', cls: 'primary' }] });
 }
 // From a text chat to a video call. Both must say yes; the database checks that.
 let noChat = false, askTimer, asking = false;

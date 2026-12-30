@@ -113,22 +113,27 @@ on conflict (key) do nothing;
 -- 7. Nudity on camera. The visitor's own device looks at its own camera and reports only that it found something.
 insert into public.platform_settings (key, value, kind, min_value, max_value, is_public, section, label, help, sort_order) values
   ('nudity_guard', 'true', 'bool', null, null, true, 'safety', 'Stop nudity on camera', 'Checks each person''s own camera on their own device. Nudity switches the camera off, then pauses the account. It can be wrong, so look at appeals in the Support inbox. Off: no check.', 40),
-  ('nudity_warnings', '1', 'int', 0, 5, false, 'safety', 'Nudity: warnings before the pause', '0 pauses the account the first time. Not advised: the check is sometimes wrong, most often about women.', 41),
-  ('nudity_hours', '24', 'int', 1, 8760, false, 'safety', 'Nudity: length of the pause (hours)', '', 42)
+  ('nudity_warn_first', 'true', 'bool', null, null, false, 'safety', 'Nudity: warn the first time', 'On: the first time only the camera goes off, with a warning. Off: the ban or pause comes at once. The check is sometimes wrong, most often about women, so On is safer.', 41),
+  ('nudity_ban_life', 'true', 'bool', null, null, false, 'safety', 'Nudity: ban for life', 'On: the account is banned for good. You can lift it under Users. Off: the account is only paused, for the hours below.', 42),
+  ('nudity_hours', '24', 'int', 1, 8760, false, 'safety', 'Nudity: length of the pause (hours)', 'Only used while “ban for life” is off.', 43)
 on conflict (key) do nothing;
+delete from public.platform_settings where key = 'nudity_warnings'; -- replaced by the two switches
+update public.platform_settings set sort_order = 43, help = 'Only used while “ban for life” is off.' where key = 'nudity_hours';
+update public.platform_settings set help = 'Checks each person''s own camera on their own device. Nudity switches the camera off. What happens next is set below. It can be wrong, so look at appeals in the Support inbox. Off: no check.' where key = 'nudity_guard';
 create table if not exists private.nudity_strikes (user_id uuid primary key references auth.users (id) on delete cascade, hits int not null default 1, last_at timestamptz not null default now());
 alter table private.nudity_strikes enable row level security;
 revoke all on private.nudity_strikes from public, anon, authenticated;
 create or replace function public.nudity_hit() returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare v_hits int; v_warnings int := private.num('nudity_warnings'); v_hours int := private.num('nudity_hours');
+declare v_hits int; v_life boolean := private.flag('nudity_ban_life'); v_hours int := private.num('nudity_hours');
 begin
-  if not private.flag('nudity_guard') or not exists (select 1 from public.profiles where id = auth.uid()) then return jsonb_build_object('blocked', false); end if;
+  if not private.flag('nudity_guard') or not exists (select 1 from public.profiles p where p.id = auth.uid() and private.is_active(p)) then return jsonb_build_object('blocked', false); end if;
   delete from private.nudity_strikes where last_at < now() - interval '30 days';
   insert into private.nudity_strikes as s (user_id) values (auth.uid()) on conflict (user_id) do update set hits = s.hits + 1, last_at = now() returning hits into v_hits;
-  if v_hits <= v_warnings then return jsonb_build_object('blocked', false, 'left', v_warnings - v_hits); end if;
-  perform private.apply_status(auth.uid(), 'suspended', 'Nudity on camera is not allowed. If this was a mistake, write to us on the Support page.', now() + make_interval(hours => v_hours));
-  perform private.audit('auto.nudity', 'user', auth.uid()::text, jsonb_build_object('hours', v_hours, 'times', v_hits));
+  if v_hits = 1 and private.flag('nudity_warn_first') then return jsonb_build_object('blocked', false, 'life', v_life); end if;
+  delete from private.nudity_strikes where user_id = auth.uid(); -- a lifted ban starts with a clean sheet
+  perform private.apply_status(auth.uid(), case when v_life then 'banned' else 'suspended' end, 'Nudity on camera is not allowed. If this was a mistake, write to us on the Support page.', case when v_life then null else now() + make_interval(hours => v_hours) end);
+  perform private.audit('auto.nudity', 'user', auth.uid()::text, jsonb_build_object('ban_for_life', v_life, 'hours', case when v_life then null else v_hours end));
   return jsonb_build_object('blocked', true);
 end $$;
 revoke all on function public.nudity_hit() from public, anon;
