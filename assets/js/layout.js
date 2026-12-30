@@ -38,7 +38,13 @@ export async function page({ identity = false, footer = true, render } = {}) {
     if (b.support_video && here !== '/support/') supportBanner('video', 'An official Two Strangers BD admin has invited you to a video support call.', [h('a.button.primary', { href: '/support/' }, 'Open support')]);
   });
   on('support_invite', supportInvite);
-  on('notification', n => { toast(n.title); refreshBadges(); });
+  on('notification', n => {
+    refreshBadges(); const kind = /^\/(video|text)\/$/.exec(n.link)?.[1];
+    // An invitation to the other kind of chat, but never in the middle of a conversation.
+    if (!kind || n.link === here || ['connecting', 'connected'].includes(document.body.dataset.phase)) return toast(n.title);
+    const b = supportBanner('switch', `Someone is waiting in ${kind} chat right now. Would you like to go there?${kind === 'video' ? ' Your camera starts only when you press Start.' : ''}`, [h('a.button.primary', { href: n.link }, `Go to ${kind} chat`), h('button.ghost', { type: 'button', onclick: () => b.remove() }, 'No, thanks')]);
+    if (b) setTimeout(() => b.remove(), 45000);
+  });
   on('support', () => refreshBadges());
   on('account_deleted', () => location.reload());
   on('account', a => { if (a.status === 'ip') location.reload(); else if (a.status !== 'active') location.href = '/profile/'; });

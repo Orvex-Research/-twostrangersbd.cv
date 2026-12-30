@@ -4,7 +4,7 @@ import { admin, live, rpc, sb, can, table, userLink, inviteUser, place, countryN
 import { count, empty, initial, arrivals } from './empty.js';
 let alarm = 0; const newSession = arrivals(), newPerson = arrivals();
 function beep() { try { const c = new AudioContext(), o = c.createOscillator(), g = c.createGain(); g.gain.value = .08; o.frequency.value = 880; o.connect(g).connect(c.destination); o.start(); o.stop(c.currentTime + .35); } catch { /* sound is blocked */ } }
-let gender = '', doing = '', country = '', picked = new Map();
+let gender = '', doing = '', country = '', picked = new Map(); const asked = new Set();
 admin('Live Center', 'live.view', async (body, head) => {
   const { data: genders } = await sb.from('gender_options').select('code, label').order('sort_order'), G = [['', 'All genders'], ...(genders ?? []).map(g => [g.code, g.label])];
   const where = h('select', { 'aria-label': 'Country', onchange: e => { country = e.target.value; draw(); } });
@@ -27,7 +27,7 @@ admin('Live Center', 'live.view', async (body, head) => {
     for (const id of picked.keys()) if (!d.queue.some(q => q.id === id)) picked.delete(id);
     const connect = h('button.primary', { type: 'button', disabled: picked.size !== 2 || !!clash(), onclick: act(async () => { const [a, b] = [...picked.keys()]; await rpc('admin_connect', { p_a: a, p_b: b }); picked.clear(); toast('Connected.'); await run(); }) }, icon('link'), 'Connect the two');
     const pick = q => { const i = h('input', { type: 'checkbox', checked: picked.has(q.id), 'aria-label': `Choose ${q.display_name}`, onchange: () => { if (i.checked) { if (picked.size === 2) picked.delete(picked.keys().next().value); picked.set(q.id, 1); } else picked.delete(q.id); draw(); } }); return i; };
-    fill(queue, h('div.split', h('h2', `Waiting for a match (${d.queue.length})`), can('users.moderate') && d.queue.length > 1 && connect), picked.size === 2 && clash() && h('p.callout', clash()), table(['', 'Person', 'Gender', 'Country', 'Wants to meet', 'Type', 'Waiting'], d.queue.map(q => h('tr', h('td', can('users.moderate') && pick(q)), h('td', userLink(q.id, q.display_name)), h('td', q.gender), h('td', q.country ? place(q.country) : ''), h('td', q.seeking + (q.seek_country ? ` from ${countryName(q.seek_country)}` : '')), h('td', q.mode), h('td', { 'data-since': q.joined_at }, duration(q.joined_at)))), empty('match', 'The queue is empty', 'People who press Start wait here until they are matched.')));
+    fill(queue, h('div.split', h('h2', `Waiting for a match (${d.queue.length})`), can('users.moderate') && d.queue.length > 1 && connect), picked.size === 2 && clash() && h('div.callout', h('p', clash()), offers()), table(['', 'Person', 'Gender', 'Country', 'Wants to meet', 'Type', 'Waiting'], d.queue.map(q => h('tr', h('td', can('users.moderate') && pick(q)), h('td', userLink(q.id, q.display_name)), h('td', q.gender), h('td', q.country ? place(q.country) : ''), h('td', q.seeking + (q.seek_country ? ` from ${countryName(q.seek_country)}` : '')), h('td', q.mode), h('td', { 'data-since': q.joined_at }, duration(q.joined_at)))), empty('match', 'The queue is empty', 'People who press Start wait here until they are matched.')));
     const here = [...new Set(d.online.map(u => u.country).filter(Boolean))].map(c => [c, countryName(c)]).sort((a, b) => a[1].localeCompare(b[1])); if (country && !here.some(c => c[0] === country)) here.push([country, countryName(country)]);
     if (document.activeElement !== where) { fill(where, h('option', { value: '' }, 'All countries'), here.map(([c, n]) => h('option', { value: c }, n))); where.value = country; }
     const list = d.online.filter(u => (!gender || u.gender_code === gender) && (!doing || u.activity === doing) && (!country || u.country === country)), ip = list.some(u => 'ip' in u);
@@ -37,12 +37,17 @@ admin('Live Center', 'live.view', async (body, head) => {
   // Why the two chosen people cannot be connected, or nothing. Their own wishes and blocks always count.
   function clash() {
     const [a, b] = [...picked.keys()].map(id => d.queue.find(q => q.id === id)); if (!a || !b) return '';
-    if (a.mode !== b.mode) return `${a.display_name} waits for a ${a.mode} chat and ${b.display_name} for a ${b.mode} chat. Both must have pressed Start on the same page.`;
     for (const [x, y] of [[a, b], [b, a]]) {
       if (x.seeking !== 'any' && x.seeking !== y.gender) return `${x.display_name} asked to meet: ${x.seeking}. ${y.display_name} is: ${y.gender}.`;
       if (x.seek_country && x.seek_country !== y.country) return `${x.display_name} asked for someone from ${countryName(x.seek_country)}.`;
     }
-    return '';
+    return a.mode !== b.mode ? `They fit, but ${a.display_name} waits for a ${a.mode} chat and ${b.display_name} for a ${b.mode} chat. Invite one of them to the other page. They meet when that person agrees and presses Start there.` : '';
+  }
+  // Nobody is moved, and no camera opens, without a yes from the person.
+  function offers() {
+    const [a, b] = [...picked.keys()].map(id => d.queue.find(q => q.id === id)); if (!a || !b || a.mode === b.mode || !can('support.handle') || !clash().startsWith('They fit')) return null;
+    return h('div.row', [[a, b.mode], [b, a.mode]].map(([p, mode]) => { const key = p.id + mode, done = asked.has(key);
+      return h('button.small', { type: 'button', disabled: done, onclick: act(async () => { await rpc('admin_nudge', { p_user: p.id, p_mode: mode }); asked.add(key); setTimeout(() => asked.delete(key), 600000); toast(`${p.display_name} was invited to the ${mode} chat.`); draw(); }) }, icon(mode === 'video' ? 'video' : 'text'), done ? `${p.display_name} was invited` : `Invite ${p.display_name} to ${mode}`); }));
   }
   // Says plainly what someone is doing: which kind of chat, and with whom.
   function doingNow(u) {
