@@ -12,8 +12,10 @@ export async function rpc(name, args) { const { data, error } = await sb.rpc(nam
 export const me = { permissions: [] };
 export const can = p => me.permissions.includes(p);
 export const ROLES = { owner: 'Owner Admin', super_admin: 'Super Admin', moderator: 'Moderator', support: 'Support Admin' };
-const NAV = [['/admin/', 'Dashboard', 'grid', 'live.view'], ['/owner/', 'Control room', 'shield', 'live.view'], ['/admin/live/', 'Live Center', 'live', 'live.view'], ['/admin/users/', 'Users', 'user', 'users.view'], ['/admin/reports/', 'Reports', 'flag', 'reports.manage'], ['/admin/support/', 'Support inbox', 'text', 'support.handle'],
-  ['/admin/matching/', 'Gender and matching', 'match', 'matching.manage'], ['/admin/countries/', 'Country blocking', 'globe', 'countries.manage'], ['/admin/ips/', 'IP blocks', 'ban', 'users.ban'], ['/admin/roles/', 'Admin roles', 'key', 'staff.assign'], ['/admin/logs/', 'Activity log', 'log', 'audit.view'], ['/admin/appearance/', 'Appearance', 'palette', 'settings.manage'], ['/admin/ads/', 'Ads', 'ads', 'settings.manage'], ['/admin/branding/', 'Branding', 'photo', 'settings.manage'], ['/admin/settings/', 'Settings', 'gear', 'settings.manage']];
+const NAV = [['/admin/', 'Dashboard', 'grid', 'live.view'], ['/admin/live/', 'Live Center', 'live', 'live.view'], ['/admin/users/', 'Users', 'user', 'users.view'], ['/admin/reports/', 'Reports', 'flag', 'reports.manage'], ['/admin/support/', 'Support inbox', 'text', 'support.handle'],
+  ['/admin/matching/', 'Gender and matching', 'match', 'matching.manage'], ['/admin/countries/', 'Country blocking', 'globe', 'countries.manage'], ['/admin/ips/', 'IP blocks', 'ban', 'users.ban'], ['/admin/roles/', 'Admin roles', 'key', 'staff.assign'], ['/admin/logs/', 'Activity log', 'log', 'audit.view'], ['/admin/appearance/', 'Appearance', 'palette', 'settings.manage'], ['/admin/ads/', 'Ads', 'ads', 'settings.manage'], ['/admin/branding/', 'Branding', 'photo', 'settings.manage'], ['/admin/settings/', 'Settings', 'gear', 'settings.manage'], ['/admin/owner/', 'Owner', 'shield', 'owner']];
+// The control room at /owner/ is a place of its own, with only what is needed to look after visitors.
+const ROOM = [['/owner/', 'Control room', 'shield', 'live.view'], ['/admin/support/', 'Support inbox', 'text', 'support.handle'], ['/admin/reports/', 'Reports', 'flag', 'reports.manage'], ['/admin/', 'Admin panel', 'grid', 'live.view']], inRoom = location.pathname.startsWith('/owner');
 
 function modeButton() {
   const root = document.documentElement, b = h('button.out', { type: 'button', onclick: () => { root.dataset.mode = root.dataset.mode === 'dark' ? 'light' : 'dark'; try { localStorage.setItem('ds-admin-mode', root.dataset.mode); } catch { /* private mode */ } draw(); } });
@@ -29,11 +31,11 @@ export async function admin(title, permission, render) {
   try {
     const who = await rpc('admin_me'); if (!who) { await sb.auth.signOut({ scope: 'local' }); return location.replace('/admin/login/?denied=1'); }
     Object.assign(me, who); sb.from('platform_settings').select('value').eq('key', 'theme').maybeSingle().then(({ data }) => data && applyTheme(data.value));
-    const links = NAV.filter(n => can(n[3])).map(([href, label, ic]) => h('a', { href, 'aria-current': location.pathname === href ? 'page' : null, title: label }, icon(ic), h('span', label)));
-    document.body.prepend(h('nav.side', { 'aria-label': 'Admin' }, h('div.name', h('img', { src: '/brand/icon.png', alt: '', width: 32, height: 32 }), h('div', 'Two Strangers BD', h('small', 'Admin console'))), links, h('div.who', h('span.avatar', me.display_name.charAt(0).toUpperCase()), h('div', me.display_name, h('small', ROLES[me.role]))),
+    const links = (inRoom ? ROOM : NAV).filter(n => can(n[3])).map(([href, label, ic]) => h('a', { href, 'aria-current': location.pathname === href ? 'page' : null, title: label }, icon(ic), h('span', label)));
+    document.body.prepend(h('nav.side', { 'aria-label': 'Admin' }, h('div.name', h('img', { src: '/brand/icon.png', alt: '', width: 32, height: 32 }), h('div', 'Two Strangers BD', h('small', inRoom ? 'Control room' : 'Admin console'))), links, h('div.who', h('span.avatar', me.display_name.charAt(0).toUpperCase()), h('div', me.display_name, h('small', ROLES[me.role]))),
       modeButton(), h('button.out', { type: 'button', onclick: async () => { await sb.auth.signOut({ scope: 'local' }); location.href = '/admin/login/'; } }, icon('out'), h('span', 'Sign out'))));
     if (!can(permission)) return fill(main, h('h1', title), h('p', 'Your role does not include this page.'), links.length ? null : h('p', 'Ask an Owner to give your role some permissions.'));
-    const head = h('div.head', h('h1', h('span.glyph', icon(NAV.find(n => n[0] === location.pathname)?.[2] ?? 'live')), title), h('div.row', h('span.fresh'))), body = h('div'); fill(main, head, body);
+    const head = h('div.head', h('h1', h('span.glyph', icon((inRoom ? ROOM : NAV).find(n => n[0] === location.pathname)?.[2] ?? 'live')), title), h('div.row', h('span.fresh'))), body = h('div'); fill(main, head, body);
     hideMe(); setInterval(hideMe, 240000);
     await sb.realtime.setAuth(); await render(body, head); setTimeout(() => main.classList.add('settled'), 900); // later refreshes stay still
   } catch (e) { fill(main, h('h1', title), h('p', toError(e).message), h('button', { type: 'button', onclick: () => location.reload() }, 'Try again')); }

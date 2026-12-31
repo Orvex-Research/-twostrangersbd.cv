@@ -263,7 +263,7 @@ create or replace function public.admin_create_staff(p_email text, p_password te
 language plpgsql security definer set search_path = '' as $$
 declare v_id uuid := gen_random_uuid(); v_email text := lower(btrim(p_email));
 begin
-  perform private.require_perm('staff.assign');
+  if private.staff_role() is distinct from 'owner' then perform private.fail('FORBIDDEN'); end if;
   perform private.rate_limit('create_staff', 10, 3600);
   if v_email is null or v_email !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' or char_length(v_email) > 200 then perform private.fail('INVALID_EMAIL'); end if;
   if p_password is null or char_length(p_password) < 10 or octet_length(p_password) > 72 then perform private.fail('WEAK_PASSWORD'); end if;
@@ -280,19 +280,63 @@ end $$;
 create or replace function public.admin_staff_password(p_user uuid, p_password text) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
-  perform private.require_perm('staff.assign');
-  if private.staff_role() <> 'owner' then perform private.fail('FORBIDDEN'); end if;
+  if private.staff_role() is distinct from 'owner' then perform private.fail('FORBIDDEN'); end if;
   if not exists (select 1 from public.admin_roles where user_id = p_user) then perform private.fail('NOT_FOUND'); end if;
   if p_password is null or char_length(p_password) < 10 or octet_length(p_password) > 72 then perform private.fail('WEAK_PASSWORD'); end if;
   update auth.users set encrypted_password = extensions.crypt(p_password, extensions.gen_salt('bf', 10)), updated_at = now() where id = p_user;
   if p_user <> auth.uid() then delete from auth.sessions where user_id = p_user; end if; -- signed out everywhere
   perform private.audit('staff.password', 'staff', p_user::text);
 end $$;
+-- A blocked staff account keeps its name and history but may do nothing: every check goes through staff_role().
+alter table public.admin_roles add column if not exists blocked_at timestamptz;
+create or replace function private.staff_role() returns text
+language sql stable security definer set search_path = '' as $$
+  select r.role from public.admin_roles r
+  where r.user_id = auth.uid() and r.blocked_at is null and not coalesce((auth.jwt() ->> 'is_anonymous')::boolean, false) $$;
+create or replace function private.staff_out(p_user uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare v uuid;
+begin
+  for v in select session_id from public.staff_joins where admin_id = p_user and status in ('pending', 'accepted') loop perform private.end_joins(v); end loop;
+  delete from auth.sessions where user_id = p_user;
+end $$;
+create or replace function public.admin_staff_accounts() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if private.staff_role() is distinct from 'owner' then perform private.fail('FORBIDDEN'); end if;
+  return (select coalesce(jsonb_agg(jsonb_build_object('id', r.user_id, 'role', r.role, 'display_name', r.display_name, 'email', u.email, 'created_at', r.created_at, 'last_sign_in_at', u.last_sign_in_at, 'blocked_at', r.blocked_at,
+      'actions', (select count(*) from public.admin_audit_logs l where l.actor_id = r.user_id and l.created_at > now() - interval '7 days'),
+      'recent', (select coalesce(jsonb_agg(jsonb_build_object('action', x.action, 'at', x.created_at) order by x.id desc), '[]') from (select l.id, l.action, l.created_at from public.admin_audit_logs l where l.actor_id = r.user_id order by l.id desc limit 15) x)) order by r.created_at), '[]')
+    from public.admin_roles r join auth.users u on u.id = r.user_id);
+end $$;
+create or replace function public.admin_staff_block(p_user uuid, p_blocked boolean) returns void
+language plpgsql security definer set search_path = '' as $$
+declare v_role text;
+begin
+  if private.staff_role() is distinct from 'owner' then perform private.fail('FORBIDDEN'); end if;
+  select role into v_role from public.admin_roles where user_id = p_user for update; if not found then perform private.fail('NOT_FOUND'); end if;
+  if v_role = 'owner' or p_user = auth.uid() or p_blocked is null then perform private.fail('FORBIDDEN'); end if;
+  update public.admin_roles set blocked_at = case when p_blocked then now() end where user_id = p_user;
+  if p_blocked then perform private.staff_out(p_user); end if;
+  perform private.audit(case when p_blocked then 'staff.block' else 'staff.unblock' end, 'staff', p_user::text);
+end $$;
+-- Removes the login for good. What they did stays in the activity log under their name.
+create or replace function public.admin_staff_delete(p_user uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare r public.admin_roles;
+begin
+  if private.staff_role() is distinct from 'owner' then perform private.fail('FORBIDDEN'); end if;
+  select * into r from public.admin_roles where user_id = p_user for update; if not found then perform private.fail('NOT_FOUND'); end if;
+  if r.role = 'owner' or p_user = auth.uid() then perform private.fail('FORBIDDEN'); end if;
+  perform private.staff_out(p_user);
+  perform private.audit('staff.delete', 'staff', p_user::text, jsonb_build_object('name', r.display_name, 'was', r.role));
+  delete from auth.users where id = p_user;
+end $$;
 do $$
 declare f record;
 begin
   for f in select p.oid::regprocedure as sig, n.nspname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-    where (n.nspname = 'private' and p.proname = 'controls_of') or (n.nspname = 'public' and p.proname in ('my_state', 'admin_people', 'admin_control', 'admin_speaker', 'admin_ask_device', 'admin_create_staff', 'admin_staff_password')) loop
+    where (n.nspname = 'private' and p.proname in ('controls_of', 'staff_out')) or (n.nspname = 'public' and p.proname in ('my_state', 'admin_people', 'admin_control', 'admin_speaker', 'admin_ask_device', 'admin_create_staff', 'admin_staff_password', 'admin_staff_accounts', 'admin_staff_block', 'admin_staff_delete')) loop
     execute format('revoke all on function %s from public, anon, authenticated', f.sig);
     if f.nspname = 'public' then execute format('grant execute on function %s to authenticated', f.sig); end if;
   end loop;

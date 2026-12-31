@@ -13,7 +13,8 @@ admin('Control room', 'live.view', async (body, head) => {
   const act_ = can('users.moderate'), tiles = h('div.stats.tiles'), chats = h('section.panel'), people = h('div.crew'), title = h('h2'), reports = h('section.panel'); let d, extra = {}, open = null, find = '', doing = ''; const invited = new Set();
   const search = h('input', { type: 'search', placeholder: 'Search by name', 'aria-label': 'Search by name', oninput: e => { find = e.target.value.trim().toLowerCase(); draw(); } });
   const filter = select([['', 'Everyone'], ['in_session', 'In a chat'], ['waiting', 'Waiting'], ['idle', 'Browsing']], '', { 'aria-label': 'Activity', onchange: e => { doing = e.target.value; draw(); } });
-  head.lastChild.append(...[can('support.handle') && ['/admin/support/', 'text', 'Conversations'], ['/admin/', 'grid', 'Admin panel'], can('staff.assign') && ['/admin/roles/', 'user', 'Staff accounts']].filter(Boolean).map(([href, ic, l]) => h('a.button', { href }, icon(ic), l)));
+  if (can('support.handle')) head.lastChild.append(h('a.button', { href: '/admin/support/' }, icon('text'), 'Conversations'));
+  if (can('owner')) head.lastChild.append(h('a.button', { href: '/admin/owner/' }, icon('user'), 'Staff accounts'));
   fill(body, h('p', `Hello ${me.display_name}. Everyone who is on the site right now, with quick help for each of them.`), tiles, h('section.panel', title, h('div.filters', search, filter), people), chats, can('reports.manage') && reports);
   const run = await live(['video_queue', 'video_sessions', 'reports', 'support_requests', 'support_conversations', 'staff_joins'], async () => {
     [d, extra] = await Promise.all([rpc('admin_live'), act_ ? rpc('admin_people') : {}]); draw(); open?.();

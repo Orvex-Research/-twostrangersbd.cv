@@ -309,6 +309,7 @@ def admin(path,title,js,extra='',at='admin/'):
 ''')
 for p,t,j in [('index.html','Dashboard','dashboard'),('live/index.html','Live Center','live'),('users/index.html','Users','users'),('matching/index.html','Gender and matching','matching'),('countries/index.html','Country blocking','countries'),('reports/index.html','Reports','reports'),('support/index.html','Support inbox','support'),('roles/index.html','Admin roles','roles'),('logs/index.html','Activity log','logs'),('settings/index.html','Settings','settings'),('branding/index.html','Branding','branding'),('ads/index.html','Ads','ads'),('appearance/index.html','Appearance','appearance'),('ips/index.html','IP blocks','ips'),('join/index.html','Join a chat','join')]: admin(p,t,j)
 admin('index.html','Control room','owner',at='owner/')
+admin('owner/index.html','Owner','accounts')
 admin('login/index.html','Sign in','login',' class="login"')
 BOTS=['Googlebot','Bingbot','OAI-SearchBot','ChatGPT-User','GPTBot','Claude-SearchBot','Claude-User','ClaudeBot','PerplexityBot','Perplexity-User','Google-Extended','Applebot','Applebot-Extended','DuckAssistBot','MistralAI-User','Meta-ExternalAgent']
 # Admin and profile pages carry noindex. Blocking them here would hide that from search engines,
