@@ -43,14 +43,20 @@ export async function admin(title, permission, render) {
 
 // Runs load() now, on every change to the given tables, and every 5 seconds
 // (presence has no row events). Overlapping runs are merged.
+const listeners = [];
 export async function live(tables, load) {
   let busy = false, again = false, t;
   const run = async () => { if (busy) { again = true; return; } busy = true; try { await load(); const f = $('.fresh'); if (f) f.textContent = 'Live. Updated ' + new Date().toLocaleTimeString(); } catch (e) { const f = $('.fresh'); if (f) f.textContent = 'Update failed: ' + toError(e).message; } finally { busy = false; if (again) { again = false; soon(); } } };
   const soon = () => { clearTimeout(t); t = setTimeout(run, 300); };
   await run();
-  let ch = sb.channel('admin:live', { config: { private: true } });
-  for (const table of tables) ch = ch.on('postgres_changes', { event: '*', schema: 'public', table }, soon);
-  ch.subscribe(); setInterval(() => document.visibilityState === 'visible' && run(), 5000);
+  // One connection for the whole page: Supabase refuses to add listeners to a channel that is already open.
+  listeners.push(soon);
+  if (listeners.length === 1) {
+    let ch = sb.channel('admin:live', { config: { private: true } });
+    for (const table of tables) ch = ch.on('postgres_changes', { event: '*', schema: 'public', table }, () => listeners.forEach(f => f()));
+    ch.subscribe();
+  }
+  setInterval(() => document.visibilityState === 'visible' && run(), 5000);
   return run;
 }
 

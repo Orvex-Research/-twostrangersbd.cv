@@ -16,12 +16,6 @@ admin('Control room', 'live.view', async (body, head) => {
   if (can('support.handle')) head.lastChild.append(h('a.button', { href: '/admin/support/' }, icon('text'), 'Conversations'));
   if (can('owner')) head.lastChild.append(h('a.button', { href: '/admin/owner/' }, icon('user'), 'Staff accounts'));
   fill(body, h('p', `Hello ${me.display_name}. Everyone who is on the site right now, with quick help for each of them.`), tiles, h('section.panel', title, h('div.filters', search, filter), people), chats, can('reports.manage') && reports);
-  const run = await live(['video_queue', 'video_sessions', 'reports', 'support_requests', 'support_conversations', 'staff_joins'], async () => {
-    [d, extra] = await Promise.all([rpc('admin_live'), act_ ? rpc('admin_people') : {}]); draw(); open?.();
-    for (const u of d.online) if (u.support_active && invited.delete(u.id)) accepted(u);
-  });
-  if (can('reports.manage')) { const box = h('div'); fill(reports, h('h2', 'Reports'), box); await reportList(box, true); }
-
   const chatOf = u => d.sessions.find(c => c.user_a === u.id || c.user_b === u.id);
   const pill = u => { const c = chatOf(u); return c ? h('span.pill', { class: c.mode === 'video' ? 'live' : 'ok' }, icon(c.mode === 'video' ? 'video' : 'text'), `${c.mode === 'video' ? 'Video' : 'Text'} with ${c.user_a === u.id ? c.name_b : c.name_a}`) : u.activity === 'waiting' ? h('span.pill.warn', icon('match'), 'Looking for a match') : h('span.pill', 'Browsing'); };
   const states = x => { const s = x?.state ?? {}, c = chip => h('span.dev', { class: chip[1] ? '' : 'off', title: chip[2] }, icon(chip[0]), chip[3]); return s.mic === undefined && s.cam === undefined ? null : h('div.devs', c([s.mic ? 'mic' : 'micoff', s.mic, s.mic ? 'Microphone on' : 'Microphone off']), c([s.cam ? 'video' : 'camoff', s.cam, s.cam ? 'Camera on' : 'Camera off']), c([s.volume ? 'speaker' : 'quiet', s.volume, 'Sound', (s.volume ?? 0) + '%'])); };
@@ -61,5 +55,11 @@ admin('Control room', 'live.view', async (body, head) => {
     const box = dialog({ title: u.display_name, cls: 'control-box', body: h('div', now, info, rows, speaker, h('div.row', can('support.handle') && talk(u), h('button.small', { type: 'button', onclick: act(() => openUser(id, run)) }, 'Full profile'), can('users.ban') && h('button.small.danger', { type: 'button', onclick: () => ban(u) }, icon('ban'), 'Ban'))) });
     box.addEventListener('close', () => { open = null; }); open = refresh; refresh();
   }
+  // Last, because the first load draws with everything above.
+  const run = await live(['video_queue', 'video_sessions', 'reports', 'support_requests', 'support_conversations', 'staff_joins'], async () => {
+    [d, extra] = await Promise.all([rpc('admin_live'), act_ ? rpc('admin_people') : {}]); draw(); open?.();
+    for (const u of d.online) if (u.support_active && invited.delete(u.id)) accepted(u);
+  });
+  if (can('reports.manage')) { const box = h('div'); fill(reports, h('h2', 'Reports'), box); await reportList(box, true); }
   setInterval(() => document.querySelectorAll('[data-since]').forEach(e => { e.textContent = duration(e.dataset.since); }), 1000);
 });
