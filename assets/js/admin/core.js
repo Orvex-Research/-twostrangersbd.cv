@@ -15,10 +15,7 @@ export const ROLES = { owner: 'Owner Admin', super_admin: 'Super Admin', moderat
 const NAV = [['/admin/', 'Dashboard', 'grid', 'live.view'], ['/admin/live/', 'Live Center', 'live', 'live.view'], ['/admin/users/', 'Users', 'user', 'users.view'], ['/admin/reports/', 'Reports', 'flag', 'reports.manage'], ['/admin/support/', 'Support inbox', 'text', 'support.handle'],
   ['/admin/matching/', 'Gender and matching', 'match', 'matching.manage'], ['/admin/countries/', 'Country blocking', 'globe', 'countries.manage'], ['/admin/ips/', 'IP blocks', 'ban', 'users.ban'], ['/admin/roles/', 'Admin roles', 'key', 'staff.assign'], ['/admin/logs/', 'Activity log', 'log', 'audit.view'], ['/admin/appearance/', 'Appearance', 'palette', 'settings.manage'], ['/admin/ads/', 'Ads', 'ads', 'settings.manage'], ['/admin/branding/', 'Branding', 'photo', 'settings.manage'], ['/admin/settings/', 'Settings', 'gear', 'settings.manage'], ['/admin/owner/', 'Owner', 'shield', 'owner']];
 // The control room at /owner/ is a place of its own, with only what is needed to look after visitors.
-const ROOM = [['/owner/', 'Control room', 'shield', 'live.view'], ['/admin/support/', 'Support inbox', 'text', 'support.handle'], ['/admin/reports/', 'Reports', 'flag', 'reports.manage'], ['/admin/', 'Admin panel', 'grid', 'live.view']], inRoom = (() => {
-  // Pages opened from the control room keep its short menu.
-  const at = location.pathname, room = at.startsWith('/owner'); try { if (room) sessionStorage.setItem('ds-room', 1); else if (!/^\/admin\/(support|reports|join)\//.test(at)) sessionStorage.removeItem('ds-room'); return room || !!sessionStorage.getItem('ds-room'); } catch { return room; }
-})();
+const ROOM = [['/owner/', 'Control room', 'shield', 'live.view'], ['/owner/reports/', 'Reports', 'flag', 'reports.manage']], inRoom = location.pathname.startsWith('/owner'), SIGN_IN = inRoom ? '/owner/login/' : '/admin/login/';
 
 function modeButton() {
   const root = document.documentElement, b = h('button.out', { type: 'button', onclick: () => { root.dataset.mode = root.dataset.mode === 'dark' ? 'light' : 'dark'; try { localStorage.setItem('ds-admin-mode', root.dataset.mode); } catch { /* private mode */ } draw(); } });
@@ -30,13 +27,13 @@ function hideMe() { try { const id = JSON.parse(localStorage.getItem('ds-guest')
 export async function admin(title, permission, render) {
   const main = $('#main');
   const { data } = await sb.auth.getSession();
-  if (!data.session) return location.replace('/admin/login/?next=' + encodeURIComponent(location.pathname + location.search));
+  if (!data.session) return location.replace(SIGN_IN + '?next=' + encodeURIComponent(location.pathname + location.search));
   try {
-    const who = await rpc('admin_me'); if (!who) { await sb.auth.signOut({ scope: 'local' }); return location.replace('/admin/login/?denied=1'); }
-    Object.assign(me, who); sb.from('platform_settings').select('value').eq('key', 'theme').maybeSingle().then(({ data }) => data && applyTheme(data.value));
+    const who = await rpc('admin_me'); if (!who) { await sb.auth.signOut({ scope: 'local' }); return location.replace(SIGN_IN + '?denied=1'); }
+    Object.assign(me, who); if (!inRoom && ['moderator', 'support'].includes(me.role)) return location.replace('/owner/'); // their place is the control room sb.from('platform_settings').select('value').eq('key', 'theme').maybeSingle().then(({ data }) => data && applyTheme(data.value));
     const links = (inRoom ? ROOM : NAV).filter(n => can(n[3])).map(([href, label, ic]) => h('a', { href, 'aria-current': location.pathname === href ? 'page' : null, title: label }, icon(ic), h('span', label)));
     document.body.prepend(h('nav.side', { 'aria-label': 'Admin' }, h('div.name', h('img', { src: '/brand/icon.png', alt: '', width: 32, height: 32 }), h('div', 'Two Strangers BD', h('small', inRoom ? 'Control room' : 'Admin console'))), links, h('div.who', h('span.avatar', me.display_name.charAt(0).toUpperCase()), h('div', me.display_name, h('small', ROLES[me.role]))),
-      modeButton(), h('button.out', { type: 'button', onclick: async () => { await sb.auth.signOut({ scope: 'local' }); location.href = '/admin/login/'; } }, icon('out'), h('span', 'Sign out'))));
+      modeButton(), h('button.out', { type: 'button', onclick: async () => { await sb.auth.signOut({ scope: 'local' }); location.href = SIGN_IN; } }, icon('out'), h('span', 'Sign out'))));
     if (!can(permission)) return fill(main, h('h1', title), h('p', 'Your role does not include this page.'), links.length ? null : h('p', 'Ask an Owner to give your role some permissions.'));
     const head = h('div.head', h('h1', h('span.glyph', icon((inRoom ? ROOM : NAV).find(n => n[0] === location.pathname)?.[2] ?? 'live')), title), h('div.row', h('span.fresh'))), body = h('div'); fill(main, head, body);
     hideMe(); setInterval(hideMe, 240000);

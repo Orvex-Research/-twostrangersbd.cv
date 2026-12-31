@@ -3,18 +3,25 @@
 import { h, icon, act, toast } from './lib.js';
 import { Call, openCamera, stopStream } from './rtc.js';
 
-export async function supportCall({ client, rpc, conversation, caller, mount, themLabel, onend }) {
-  const stream = await openCamera(), remote = h('video', { autoplay: true, playsInline: true }), local = h('video', { autoplay: true, playsInline: true, muted: true, srcObject: stream });
+export async function supportCall({ client, rpc, conversation, caller, mount, themLabel, onend, kind = 'video', onstate }) {
+  const voice = kind === 'audio', stream = await openCamera({ video: !voice }), remote = h('video', { autoplay: true, playsInline: true }), local = h('video', { autoplay: true, playsInline: true, muted: true, srcObject: stream });
   const status = h('p.call-status', { role: 'status' }, 'Connecting…');
-  let call; const flip = (kind, on, off, a, z) => h('button.control', { type: 'button', onclick: e => { const v = call.toggle(kind), b = e.currentTarget; b.classList.toggle('off', !v); b.setAttribute('aria-pressed', !v); b.replaceChildren(icon(v ? on : off), h('span', v ? a : z)); } }, icon(on), h('span', a));
+  let call, level = 100, quiet = false; const allowed = { audio: true, video: true }, isOn = k => stream.getTracks().some(t => t.kind === k && t.enabled), tell = () => onstate?.({ mic: isOn('audio'), cam: isOn('video'), volume: quiet ? 0 : level });
+  const face = (b, v, on, off, a, z) => { b.classList.toggle('off', !v); b.setAttribute('aria-pressed', !v); b.replaceChildren(icon(v ? on : off), h('span', v ? a : z)); };
+  const flip = (kind, on, off, a, z) => { const b = h('button.control', { type: 'button', onclick: () => { call.toggle(kind); draw(); } }); b.draw = () => { b.disabled = !allowed[kind] || !stream.getTracks().some(t => t.kind === kind); face(b, isOn(kind), on, off, a, z); }; return b; };
+  const mic = flip('audio', 'mic', 'micoff', 'Mute', 'Unmute'), cam = !voice && flip('video', 'video', 'camoff', 'Camera off', 'Camera on'), sound = h('button.control', { type: 'button', onclick: () => { quiet = !quiet; draw(); } });
+  const draw = () => { mic.draw(); if (cam) cam.draw(); remote.muted = quiet; remote.volume = level / 100; face(sound, !quiet, 'speaker', 'quiet', 'Sound off', 'Sound on'); tell(); };
   const close = () => { call.close(); stopStream(stream); box.remove(); removeEventListener('pagehide', close); };
-  const box = h('div.support-call', h('p.official-tag', icon('shield'), 'Official support call. Not recorded.'), h('div.support-panes', h('figure', remote, h('figcaption', themLabel)), h('figure', local, h('figcaption', 'You'))), status,
-    h('div.controls', flip('audio', 'mic', 'micoff', 'Mute', 'Unmute'), flip('video', 'video', 'camoff', 'Camera off', 'Camera on'), h('button.control.stop', { type: 'button', onclick: act(async () => { close(); await onend(); }) }, icon('end'), h('span', 'End call'))));
+  const box = h('div.support-call', { class: voice ? 'voice' : '' }, h('p.official-tag', icon('shield'), voice ? 'Official voice call. Not recorded.' : 'Official support call. Not recorded.'), voice && h('div.voice-face', h('span.voice-ring', h('i'), h('i'), icon('mic')), h('strong', themLabel)), h('div.support-panes', h('figure', remote, h('figcaption', themLabel)), h('figure', local, h('figcaption', 'You'))), status,
+    h('div.controls', mic, cam, sound, h('button.control.stop', { type: 'button', onclick: act(async () => { close(); await onend(); }) }, icon('end'), h('span', 'End call'))));
   call = new Call({ client, topic: `support:${conversation}`, caller, ice: await rpc('support_ice', { p_conv: conversation }), stream,
     onremote: s => { remote.srcObject = s; remote.play().catch(() => {}); },
     onstate: s => { if (s === 'failed') { close(); toast('The support call could not connect.', 'bad'); onend(); } else status.textContent = { connected: 'Connected', reconnecting: 'Reconnecting…' }[s]; } });
-  mount.prepend(box); addEventListener('pagehide', close); await call.start();
-  return { close };
+  draw(); mount.prepend(box); addEventListener('pagehide', close); await call.start();
+  return { close, el: box,
+    allow(kind, on) { allowed[kind] = on; if (!on && isOn(kind)) call.toggle(kind); draw(); },
+    volume(v) { quiet = !v; if (v) level = v; draw(); },
+    isOn, turnOn(kind) { if (allowed[kind] && !isOn(kind)) call.toggle(kind); draw(); } };
 }
 export function supportThread({ rpc, side }) {
   const list = h('ol.bubbles', { 'aria-live': 'polite' }), input = h('input.message-input', { maxlength: 1000, placeholder: 'Message', 'aria-label': 'Message', autocomplete: 'off' });

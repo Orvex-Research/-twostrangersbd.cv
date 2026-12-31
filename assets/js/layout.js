@@ -3,7 +3,7 @@ import { h, fill, icon, $, toast, dialog, field, select, act, toError, when, num
 import { applyTheme } from './theme.js';
 import { startAnalytics } from './analytics.js';
 import { startMotion } from './motion.js';
-import { sb, state, on, boot, enter, hasSession, rpc, setMe, avatarUrl, uploadAvatar, removeAvatar, refreshBadges } from './api.js';
+import { sb, state, on, boot, enter, hasSession, rpc, setMe, avatarUrl, uploadAvatar, removeAvatar, refreshBadges, emit } from './api.js';
 
 export const mark = () => h('span.mark', { 'aria-hidden': 'true' }, h('i'), h('i'));
 
@@ -38,6 +38,9 @@ export async function page({ identity = false, footer = true, render } = {}) {
     if (b.support_video && here !== '/support/') supportBanner('video', 'An official Two Strangers BD admin has invited you to a video support call.', [h('a.button.primary', { href: '/support/' }, 'Open support')]);
   });
   on('support_invite', supportInvite);
+  // Our team opened a conversation with this person: go there. Chats handle this themselves, see room.js.
+  on('badges', b => b.staff_chat && here !== '/support/' && emit('staff_match', { conversation_id: b.staff_chat, name: 'Someone' }));
+  if (!document.body.dataset.mode && here !== '/support/') on('staff_match', e => { location.href = `/support/?c=${e.conversation_id}`; });
   on('notification', n => {
     refreshBadges(); const kind = /^\/(video|text)\/$/.exec(n.link)?.[1];
     // An invitation to the other kind of chat, but never in the middle of a conversation.

@@ -29,6 +29,6 @@ if (/problem/.test(await text(base + '/config.js'))) problems.push('The Supabase
 // These two are set in Cloudflare or GitHub, not in this repository, so they only warn.
 if (base === site) for (const at of ['http://twostrangersbd.cv/', 'http://www.twostrangersbd.cv/']) { const r = await get(at).catch(() => null); if (r && !r.headers.get('location')?.startsWith('https://')) console.log(`::warning::${at} does not lead to HTTPS (answer ${r.status}). Switch on "Always Use HTTPS" in Cloudflare, under SSL/TLS → Edge Certificates`); }
 // Staff and personal pages must say noindex, and robots.txt must let search engines see that.
-for (const p of ['/admin/', '/admin/login/', '/owner/', '/profile/']) if (!/<meta name="robots" content="noindex/.test(await text(base + p))) problems.push(p + ' may appear in search results: noindex is missing');
+for (const p of ['/admin/', '/admin/login/', '/owner/', '/owner/login/', '/profile/']) if (!/<meta name="robots" content="noindex/.test(await text(base + p))) problems.push(p + ' may appear in search results: noindex is missing');
 for (const p of problems) console.log('::error::' + p); console.log(problems.length ? `${problems.length} problems` : `All good: ${urls.length} pages checked`);
 process.exitCode = problems.length ? 1 : 0;

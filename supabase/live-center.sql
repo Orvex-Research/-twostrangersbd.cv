@@ -342,32 +342,154 @@ begin
   end loop;
 end $$;
 
--- 12. Staff meet someone who pressed Start and is waiting. It opens an official conversation, never a stranger chat:
--- the person sees who they are talking to and can end it. A camera still opens only when they accept.
-create or replace function public.admin_match_user(p_user uuid default null) returns jsonb
+-- 12. Staff talk with anyone who is online. It opens an official conversation, never a stranger chat: the person sees
+-- who it is and can end it. Writing starts at once; a microphone or camera opens only when they accept the call.
+alter table public.support_conversations add column if not exists call_kind text not null default 'video' check (call_kind in ('video', 'audio'));
+create table if not exists private.staff_waiting (admin_id uuid primary key references auth.users (id) on delete cascade, since timestamptz not null default now(), at timestamptz not null default now(), got uuid);
+revoke all on private.staff_waiting from public, anon, authenticated;
+create or replace function private.staff_open(p_user uuid, p_admin uuid, p_call text) returns uuid
 language plpgsql security definer set search_path = '' as $$
-declare q public.video_queue; r public.support_requests; v uuid;
+declare r public.support_requests; v uuid; v_name text; v_role text;
+begin
+  select display_name, role into v_name, v_role from public.admin_roles where user_id = p_admin and blocked_at is null; if not found then return null; end if;
+  update public.support_requests set status = 'cancelled', responded_at = now() where user_id = p_user and origin = 'admin' and status = 'pending';
+  insert into public.support_requests (user_id, origin, subject, message, admin_id, kind, status, responded_at)
+    values (p_user, 'admin', 'Chat with our team', 'Hi, I am ' || v_name || ' from the Two Strangers BD team. How are you?', p_admin, 'text', 'accepted', now()) returning * into r;
+  delete from public.video_queue where user_id = p_user;
+  v := private.support_open(r, p_admin);
+  if p_call is not null then update public.support_conversations set video_status = 'invited', call_kind = p_call where id = v; end if;
+  perform private.push(p_user, 'staff_match', jsonb_build_object('conversation_id', v, 'name', v_name));
+  insert into public.admin_audit_logs (actor_id, actor_name, actor_role, action, target_type, target_id, details) values (p_admin, v_name, v_role, 'support.match', 'user', p_user::text, jsonb_build_object('call', p_call));
+  return v;
+end $$;
+-- Someone pressed Start while staff are looking: they meet staff. Called inside start_search, under its lock.
+create or replace function private.staff_take(p_user uuid) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare w private.staff_waiting; v uuid;
+begin
+  if exists (select 1 from public.support_conversations c where c.user_id = p_user and (c.status = 'active' or c.created_at > now() - interval '1 minute')) then return null; end if;
+  select * into w from private.staff_waiting where got is null and at > now() - interval '7 seconds' order by since limit 1 for update; if not found then return null; end if;
+  v := private.staff_open(p_user, w.admin_id, (select case when mode = 'video' then 'video' end from public.video_queue where user_id = p_user));
+  update private.staff_waiting set got = v where admin_id = w.admin_id;
+  return v;
+end $$;
+drop function if exists public.admin_match_user(uuid);
+-- With a person: talk with them now. Without: the one who waits longest, or keep looking (the page asks every 2 seconds).
+create or replace function public.admin_match_user(p_user uuid default null, p_call text default null) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare v uuid; v_user uuid; v_mode text; c public.support_conversations;
 begin
   perform private.require_perm('support.handle');
+  if p_call is not null and p_call not in ('audio', 'video') then perform private.fail('INVALID_REQUEST'); end if;
   perform pg_advisory_xact_lock(735501);
-  select w.* into q from public.video_queue w join public.profiles p on p.id = w.user_id
-    where w.last_ping_at > now() - interval '30 seconds' and private.is_active(p) and (p_user is null or w.user_id = p_user)
-      and not exists (select 1 from public.support_conversations c where c.user_id = w.user_id and (c.status = 'active' or (p_user is null and c.created_at > now() - interval '1 hour')))
+  if p_user is not null then
+    if not exists (select 1 from public.profiles p join public.user_presence s on s.user_id = p.id where p.id = p_user and private.is_active(p) and s.last_seen_at > now() - interval '75 seconds') then perform private.fail('LEFT'); end if;
+    select * into c from public.support_conversations where user_id = p_user and status = 'active' limit 1;
+    if c.id is not null then
+      if c.admin_id is distinct from auth.uid() then perform public.admin_support_join(c.id); end if;
+      if p_call is not null then perform public.admin_call(c.id, p_call); end if;
+      return jsonb_build_object('conversation_id', c.id, 'user_id', p_user, 'call', p_call);
+    end if;
+    if exists (select 1 from public.active_session_members where user_id = p_user) then perform private.fail('IN_CHAT'); end if;
+    perform private.rate_limit('staff_match', 60, 600);
+    return jsonb_build_object('conversation_id', private.staff_open(p_user, auth.uid(), p_call), 'user_id', p_user, 'call', p_call);
+  end if;
+  delete from private.staff_waiting where admin_id = auth.uid() and got is not null returning got into v;
+  if v is not null then
+    select * into c from public.support_conversations where id = v and status = 'active';
+    if c.id is not null then return jsonb_build_object('conversation_id', c.id, 'user_id', c.user_id, 'call', case when c.video_status <> 'none' then c.call_kind end); end if;
+  end if;
+  select w.user_id, w.mode into v_user, v_mode from public.video_queue w join public.profiles p on p.id = w.user_id
+    where w.last_ping_at > now() - interval '30 seconds' and private.is_active(p)
+      and not exists (select 1 from public.support_conversations x where x.user_id = w.user_id and (x.status = 'active' or x.created_at > now() - interval '1 minute'))
     order by w.joined_at limit 1;
-  if q.user_id is null then if p_user is not null then perform private.fail('NOT_WAITING'); end if; return null; end if;
-  perform private.rate_limit('staff_match', 60, 600);
-  update public.support_requests set status = 'cancelled', responded_at = now() where user_id = q.user_id and origin = 'admin' and status = 'pending';
-  insert into public.support_requests (user_id, origin, subject, message, admin_id, kind, status, responded_at)
-    values (q.user_id, 'admin', 'Chat with our team', 'Hi, I am ' || private.staff_name() || ' from the Two Strangers BD team. How are you?', auth.uid(), 'text', 'accepted', now()) returning * into r;
-  delete from public.video_queue where user_id = q.user_id;
-  v := private.support_open(r, auth.uid());
-  if q.mode = 'video' then update public.support_conversations set video_status = 'invited' where id = v; end if;
-  perform private.push(q.user_id, 'staff_match', jsonb_build_object('conversation_id', v, 'name', private.staff_name()));
-  perform private.audit('support.match', 'user', q.user_id::text, jsonb_build_object('from', q.mode));
-  return jsonb_build_object('conversation_id', v, 'user_id', q.user_id);
+  if v_user is null then
+    insert into private.staff_waiting (admin_id) values (auth.uid()) on conflict (admin_id) do update set at = now(), since = case when staff_waiting.at < now() - interval '10 seconds' then now() else staff_waiting.since end;
+    return null;
+  end if;
+  delete from private.staff_waiting where admin_id = auth.uid();
+  v_mode := case when v_mode = 'video' then 'video' end;
+  return jsonb_build_object('conversation_id', private.staff_open(v_user, auth.uid(), v_mode), 'user_id', v_user, 'call', v_mode);
 end $$;
-revoke all on function public.admin_match_user(uuid) from public, anon;
-grant execute on function public.admin_match_user(uuid) to authenticated;
+create or replace function public.admin_match_stop() returns void
+language sql security definer set search_path = '' as $$ delete from private.staff_waiting where admin_id = auth.uid() and got is null $$;
+create or replace function public.admin_call(p_conv uuid, p_kind text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare c public.support_conversations;
+begin
+  perform private.require_perm('support.handle');
+  if p_kind is null or p_kind not in ('audio', 'video') then perform private.fail('INVALID_REQUEST'); end if;
+  select * into c from public.support_conversations where id = p_conv for update;
+  if c.status is distinct from 'active' then perform private.fail('CHAT_CLOSED'); end if;
+  if c.admin_id is distinct from auth.uid() then perform private.fail('JOIN_FIRST'); end if;
+  if c.video_status = 'accepted' then return; end if;
+  perform private.rate_limit('support_video', 30, 600);
+  update public.support_conversations set video_status = 'invited', call_kind = p_kind where id = p_conv;
+  perform private.support_say(p_conv, 'system', 'Two Strangers BD', c.admin_name || case p_kind when 'audio' then ' is calling you. Your microphone opens only if you accept.' else ' is calling you with video. Your camera opens only if you accept.' end);
+  perform private.audit('support.call', 'support', p_conv::text, jsonb_build_object('user', c.user_id, 'kind', p_kind));
+end $$;
+create or replace function public.start_search(p_mode text, p_seeking text, p_client uuid, p_country text default null) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me public.profiles; v_staff uuid;
+begin
+  me := private.require_user();
+  perform private.rate_limit('search', 40, 60);
+  if p_client is null or p_mode is null or p_mode not in ('video', 'text') then perform private.fail('INVALID_REQUEST'); end if;
+  if not private.flag(p_mode || '_enabled') then perform private.fail('MODE_DISABLED'); end if;
+  if not exists (select 1 from public.gender_options where code = me.gender and enabled and queue_enabled) then perform private.fail('GENDER_PAUSED'); end if;
+  if p_seeking = 'any' then
+    if not private.flag('any_matching_enabled') then perform private.fail('SEEK_DISABLED'); end if;
+  elsif p_seeking is null or not exists (select 1 from public.gender_options where code = p_seeking and enabled and seek_enabled) then
+    perform private.fail('SEEK_DISABLED');
+  end if;
+  if p_country is not null and (p_country !~ '^[A-Z]{2}$' or not private.flag('country_matching_enabled')) then p_country := null; end if;
+  insert into public.user_preferences (user_id, seeking) values (me.id, p_seeking)
+    on conflict (user_id) do update set seeking = excluded.seeking, updated_at = now();
+  perform private.touch(me.id);
+  perform pg_advisory_xact_lock(735501);
+  perform private.sweep();
+  perform private.end_my_session(me.id, 'end', me.id);
+  insert into public.video_queue (user_id, mode, gender, seeking, client_id, country, seek_country)
+    values (me.id, p_mode, me.gender, p_seeking, p_client, left(private.request_country(), 2), p_country);
+  -- A staff member who is looking for someone comes first.
+  v_staff := private.staff_take(me.id); if v_staff is not null then return jsonb_build_object('state', 'staff', 'conversation_id', v_staff); end if;
+  return private.try_match(me.id);
+end $$;
+create or replace function private.badges(p_user uuid) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object(
+    'support', (select count(*) from public.support_conversations c join public.support_messages m on m.conversation_id = c.id
+                where c.user_id = p_user and m.sender_kind <> 'user' and m.created_at > c.user_last_read_at),
+    'notifications', (select count(*) from public.notifications where user_id = p_user and read_at is null),
+    'invite', (select jsonb_build_object('id', id, 'subject', subject, 'message', message, 'kind', kind) from public.support_requests
+               where user_id = p_user and origin = 'admin' and status = 'pending'),
+    'support_video', (select id from public.support_conversations where user_id = p_user and status = 'active' and video_status = 'invited' limit 1),
+    -- opened by staff a moment ago and not seen yet
+    'staff_chat', (select c.id from public.support_conversations c join public.support_requests r on r.id = c.request_id where c.user_id = p_user and c.status = 'active' and r.origin = 'admin'
+                   and c.created_at > now() - interval '3 minutes' and c.user_last_read_at <= c.created_at order by c.created_at desc limit 1)) $$;
+create or replace function public.admin_support_inbox() returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform private.require_perm('support.handle');
+  return jsonb_build_object(
+    'requests', (select coalesce(jsonb_agg(x), '[]') from (select r.id, r.origin, r.subject, r.message, r.status, r.created_at, r.user_id, r.admin_id = auth.uid() as mine,
+        p.display_name, p.gender, p.status as user_status, private.is_active(p) as user_active from public.support_requests r join public.profiles p on p.id = r.user_id where r.status = 'pending' order by r.created_at) x),
+    'conversations', (select coalesce(jsonb_agg(x), '[]') from (select c.id, c.user_id, c.admin_id, c.admin_name, c.status, c.video_status, c.call_kind, c.created_at, c.last_message_at, c.closed_at,
+        r.subject, r.origin, p.display_name, p.gender, coalesce(s.last_seen_at > now() - interval '75 seconds', false) as online,
+        (select count(*) from public.support_messages m where m.conversation_id = c.id and m.sender_kind = 'user' and m.created_at > c.admin_last_read_at) as unread
+      from public.support_conversations c join public.support_requests r on r.id = c.request_id join public.profiles p on p.id = c.user_id
+      left join public.user_presence s on s.user_id = c.user_id
+      order by (c.status = 'active') desc, c.last_message_at desc limit 200) x));
+end $$;
+do $$
+declare f record;
+begin
+  for f in select p.oid::regprocedure as sig, n.nspname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where (n.nspname = 'private' and p.proname in ('staff_open', 'staff_take', 'badges')) or (n.nspname = 'public' and p.proname in ('admin_match_user', 'admin_match_stop', 'admin_call', 'start_search', 'admin_support_inbox')) loop
+    execute format('revoke all on function %s from public, anon, authenticated', f.sig);
+    if f.nspname = 'public' then execute format('grant execute on function %s to authenticated', f.sig); end if;
+  end loop;
+end $$;
 
 notify pgrst, 'reload schema';
 select 'OK: the Live Center tools are ready' as result;

@@ -1,6 +1,6 @@
 // Random video and text chat. States: idle → searching → connecting → connected → ended.
 import { h, fill, icon, $, act, toast, confirmBox, dialog, duration } from './lib.js';
-import { sb, state, on, rpc, beacon, prefs } from './api.js';
+import { sb, state, on, emit, rpc, beacon, prefs } from './api.js';
 import { byName } from './countries.js';
 import { page, avatar, ensureProfile, seekPicker, reportDialog, supportBanner, welcome, mark, showOnline } from './layout.js';
 import { Call, openCamera, otherCamera, cameraCount, stopStream } from './rtc.js';
@@ -314,13 +314,14 @@ on('resync', () => check());
 on('staff_match', e => {
   const url = `/support/?c=${e.conversation_id}`;
   if (['connecting', 'connected'].includes(phase)) return void supportBanner('match', `${e.name} from our team would like to talk with you.`, [h('a.button.primary', { href: url }, 'Open')]);
-  run++; clearInterval(poll); if (phase === 'searching') beacon('stop_search', { p_client: tab }); phase = 'moving'; teardown(); stopStream(stream); stream = null; location.href = url;
+  if (phase === 'moving') return; run++; clearInterval(poll); if (phase === 'searching') beacon('stop_search', { p_client: tab }); phase = 'moving'; teardown(); stopStream(stream); stream = null; location.href = url;
 });
 
 function handle(r, id) {
   if (id !== run || phase !== 'searching') { if (r.state === 'matched' && phase === 'idle') rpc('leave_session', { p_session: r.session.id, p_reason: 'end' }).catch(() => {}); return; }
   if (r.state === 'matched' && r.session.mode && r.session.mode !== mode) return moveTo(r.session);
   if (r.state === 'matched') connect(r.session);
+  else if (r.state === 'staff') emit('staff_match', { conversation_id: r.conversation_id, name: 'Someone' });
   else if (r.state === 'replaced') { teardown(); run++; show('idle'); toast('You started a chat in another tab.'); }
   else if (r.state === 'paused') { teardown(); run++; show('idle'); toast('Chats are switched off for your gender right now.'); }
   else if (r.state === 'idle') search();

@@ -6,7 +6,7 @@ import { captchaOptions } from './captcha.js';
 export const sb = supabase.createClient(config.url, config.key, { auth: { storageKey: 'ds-guest', persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
 export const bus = new EventTarget();
 export const on = (event, fn) => bus.addEventListener(event, e => fn(e.detail));
-const emit = (event, detail) => bus.dispatchEvent(new CustomEvent(event, { detail }));
+export const emit = (event, detail) => bus.dispatchEvent(new CustomEvent(event, { detail }));
 export const state = { boot: null, me: null, seeking: 'any', badges: {} };
 let token = null, channel = null, beat = null;
 sb.auth.onAuthStateChange((_e, s) => { token = s?.access_token ?? null; });

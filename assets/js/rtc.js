@@ -140,10 +140,10 @@ export class Call {
 // Full HD where the camera has it. Phones get HD: more only makes them hot and slow.
 const handheld = matchMedia('(pointer: coarse)').matches, VIDEO = facing => ({ width: { ideal: handheld ? 1280 : 1920 }, height: { ideal: handheld ? 720 : 1080 }, frameRate: { ideal: 30 }, facingMode: facing }), AUDIO = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
 // Uses whatever the device has: camera and microphone, or only one of them.
-export async function openCamera({ voice = true } = {}) {
+export async function openCamera({ voice = true, video = true } = {}) {
   const media = navigator.mediaDevices;
   if (!media?.getUserMedia) throw new Error('This browser cannot use the camera here. Use a current version of Chrome, Safari, Firefox or Edge.');
-  const tries = [{ video: VIDEO('user'), audio: voice && AUDIO }, { video: { width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }, ...(voice ? [{ video: false, audio: AUDIO }] : [])];
+  const tries = !video ? [{ audio: AUDIO }] : [{ video: VIDEO('user'), audio: voice && AUDIO }, { video: { width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }, ...(voice ? [{ video: false, audio: AUDIO }] : [])];
   let first;
   for (const t of tries) { try { return await media.getUserMedia(t); } catch (e) { first ??= e; if (!['NotFoundError', 'OverconstrainedError', 'NotReadableError'].includes(e.name)) break; } }
   const err = new Error({

@@ -18,4 +18,4 @@ export async function reportList(body, small) {
   }
   function close(r, s) { const n = h('textarea#note', { rows: 3, maxlength: 1000, value: r.staff_note ?? '' }); dialog({ title: s === 'resolved' ? 'Close this report?' : 'Reject this report?', body: h('div.form', s === 'resolved' && h('p', `This does not change ${r.reported_name}’s account. To suspend or ban, open their name first.`), field('Note for other staff', n)), actions: [{ label: 'Cancel' }, { label: s === 'resolved' ? 'Done' : 'Reject', cls: 'primary', run: async () => { await rpc('admin_report_update', { p_id: r.id, p_status: s, p_note: n.value }); toast('Report updated.'); run(); } }] }); }
 }
-if (location.pathname.startsWith('/admin/reports')) admin('Reports and moderation', 'reports.manage', body => reportList(body));
+if (/^\/(admin|owner)\/reports\//.test(location.pathname)) admin('Reports and moderation', 'reports.manage', body => reportList(body));
