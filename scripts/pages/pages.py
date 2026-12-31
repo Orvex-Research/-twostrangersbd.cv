@@ -94,10 +94,10 @@ def page(path,title,desc,js,main='',attrs='',robots='',after='',ld=None,lang='en
 </head>
 <body{attrs}>
 <a class="skip" href="#main">Skip to content</a>
-<header class="top"><a class="brand" href="{home}">{LOGO}<img src="/brand/logo.png" alt="TwoStrangersBD.cv" height="28" hidden></a>
+<header class="top"><a class="brand" href="{home}">{LOGO}<img src="/brand/logo.png" alt="TwoStrangersBD.cv" width="220" height="28" loading="lazy" hidden></a>
 <nav aria-label="Main">{nav}</nav><div class="top-end"><span class="online"></span><button class="ghost square bell" type="button" aria-label="Notifications"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path class="line" d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 21h4"/></svg><span class="badge" hidden></span></button><a class="me" href="/profile/" aria-label="Your profile"><span class="avatar" aria-hidden="true">{ic('user')}</span></a></div></header>
 <main id="main">{main}</main>{after}
-<footer class="foot"><div>{LOGO.replace("lg","lf")}<img src="/brand/logo.png" alt="TwoStrangersBD.cv" height="26" loading="lazy" hidden><p>{t['adults']}</p><p>{APART[lang]}</p></div>
+<footer class="foot"><div>{LOGO.replace("lg","lf")}<img src="/brand/logo.png" alt="TwoStrangersBD.cv" width="204" height="26" loading="lazy" hidden><p>{t['adults']}</p><p>{APART[lang]}</p></div>
 <nav aria-label="{t['explore']}"><h2>{t['explore']}</h2><a href="/video/">{t['video']}</a><a href="/text/">{t['text']}</a></nav>
 <nav aria-label="{t['learn']}"><h2>{t['learn']}</h2>{learn}</nav>
 <nav aria-label="{t['company']}"><h2>{t['company']}</h2>{about_link}<a href="/safety/">{t['safety']}</a><a href="/privacy/">{t['privacy']}</a><a href="/terms/">{t['terms']}</a><a href="/support/">{t['nav_h']}</a></nav>
