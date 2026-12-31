@@ -310,6 +310,12 @@ async function check(id = run) {
 }
 on('matched', m => m.client_id === tab && check());
 on('resync', () => check());
+// A staff member picked this person from the queue: an official conversation, on the Support page.
+on('staff_match', e => {
+  const url = `/support/?c=${e.conversation_id}`;
+  if (['connecting', 'connected'].includes(phase)) return void supportBanner('match', `${e.name} from our team would like to talk with you.`, [h('a.button.primary', { href: url }, 'Open')]);
+  run++; clearInterval(poll); if (phase === 'searching') beacon('stop_search', { p_client: tab }); phase = 'moving'; teardown(); stopStream(stream); stream = null; location.href = url;
+});
 
 function handle(r, id) {
   if (id !== run || phase !== 'searching') { if (r.state === 'matched' && phase === 'idle') rpc('leave_session', { p_session: r.session.id, p_reason: 'end' }).catch(() => {}); return; }

@@ -342,5 +342,32 @@ begin
   end loop;
 end $$;
 
+-- 12. Staff meet someone who pressed Start and is waiting. It opens an official conversation, never a stranger chat:
+-- the person sees who they are talking to and can end it. A camera still opens only when they accept.
+create or replace function public.admin_match_user(p_user uuid default null) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare q public.video_queue; r public.support_requests; v uuid;
+begin
+  perform private.require_perm('support.handle');
+  perform pg_advisory_xact_lock(735501);
+  select w.* into q from public.video_queue w join public.profiles p on p.id = w.user_id
+    where w.last_ping_at > now() - interval '30 seconds' and private.is_active(p) and (p_user is null or w.user_id = p_user)
+      and not exists (select 1 from public.support_conversations c where c.user_id = w.user_id and (c.status = 'active' or (p_user is null and c.created_at > now() - interval '1 hour')))
+    order by w.joined_at limit 1;
+  if q.user_id is null then if p_user is not null then perform private.fail('NOT_WAITING'); end if; return null; end if;
+  perform private.rate_limit('staff_match', 60, 600);
+  update public.support_requests set status = 'cancelled', responded_at = now() where user_id = q.user_id and origin = 'admin' and status = 'pending';
+  insert into public.support_requests (user_id, origin, subject, message, admin_id, kind, status, responded_at)
+    values (q.user_id, 'admin', 'Chat with our team', 'Hi, I am ' || private.staff_name() || ' from the Two Strangers BD team. How are you?', auth.uid(), 'text', 'accepted', now()) returning * into r;
+  delete from public.video_queue where user_id = q.user_id;
+  v := private.support_open(r, auth.uid());
+  if q.mode = 'video' then update public.support_conversations set video_status = 'invited' where id = v; end if;
+  perform private.push(q.user_id, 'staff_match', jsonb_build_object('conversation_id', v, 'name', private.staff_name()));
+  perform private.audit('support.match', 'user', q.user_id::text, jsonb_build_object('from', q.mode));
+  return jsonb_build_object('conversation_id', v, 'user_id', q.user_id);
+end $$;
+revoke all on function public.admin_match_user(uuid) from public, anon;
+grant execute on function public.admin_match_user(uuid) to authenticated;
+
 notify pgrst, 'reload schema';
 select 'OK: the Live Center tools are ready' as result;
