@@ -95,3 +95,4 @@ body.login { display: grid !important; grid-template: minmax(0, 1fr) / minmax(0,
 .media .veil { width: fit-content; } .media .veil img { max-width: min(240px, 62vw); max-height: 300px; display: block; }
 .form .check { display: flex; align-items: center; gap: .6rem; } .form .check input { width: 20px; height: 20px; min-height: 0; } .charge { color: #2fbf6b; font-weight: 600; white-space: nowrap; }
 .callout.shut { margin-top: .9rem; }
+.blocks { display: grid; gap: .7rem; max-height: 50dvh; overflow-y: auto; } .blocks .split { border-top: 1px solid var(--line); padding-top: .7rem; } .blocks .split:first-child { border: 0; padding-top: 0; } .blocks .pill { margin-left: .5rem; }

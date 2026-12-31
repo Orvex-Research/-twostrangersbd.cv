@@ -139,5 +139,53 @@ end $$;
 revoke all on function public.nudity_hit() from public, anon;
 grant execute on function public.nudity_hit() to authenticated;
 
+-- 8. Staff change a profile. The person is told, and names that look like staff stay forbidden.
+create or replace function public.admin_edit_user(p_user uuid, p_name text, p_gender text, p_age int, p_bio text, p_remove_photo boolean default false) returns text
+language plpgsql security definer set search_path = '' as $$
+declare u public.profiles; v_name text := private.clean_text(p_name); v_bio text := private.clean_text(coalesce(p_bio, ''));
+begin
+  perform private.require_perm('users.moderate');
+  select * into u from public.profiles where id = p_user for update; if not found then perform private.fail('NOT_FOUND'); end if;
+  if char_length(v_name) not between 2 and 24 or v_name ~ '[\n\r\t]' then perform private.fail('INVALID_NAME'); end if;
+  if v_name ~* '(admin|moderat|official|support|staff|two\s*strangers|dual\s*strangers)' then perform private.fail('RESERVED_NAME'); end if;
+  if char_length(v_bio) > 160 then perform private.fail('INVALID_BIO'); end if;
+  if p_age is not null and p_age not between 18 and 99 then perform private.fail('INVALID_AGE'); end if;
+  if p_gender is not null and not exists (select 1 from public.gender_options where code = p_gender) then perform private.fail('INVALID_GENDER'); end if;
+  update public.profiles set display_name = v_name, bio = v_bio, age = coalesce(p_age, age), gender = coalesce(p_gender, gender), avatar_path = case when p_remove_photo then null else avatar_path end,
+    gender_changed_at = case when p_gender is distinct from u.gender and p_gender is not null then now() else gender_changed_at end, updated_at = now() where id = p_user;
+  -- The queue and a running chat still carry the old gender.
+  if p_gender is not null and p_gender is distinct from u.gender then perform private.end_my_session(p_user, 'moderation', null); end if;
+  perform private.notify(p_user, 'account', 'Our team changed your profile', 'Your name is now ' || v_name || '. Write to support if this is wrong.', '/profile/');
+  perform private.audit('user.edit', 'user', p_user::text, jsonb_build_object('name_before', u.display_name, 'name', v_name, 'gender_before', u.gender, 'gender', coalesce(p_gender, u.gender), 'age_before', u.age, 'age', coalesce(p_age, u.age), 'photo_removed', p_remove_photo and u.avatar_path is not null));
+  return case when p_remove_photo then u.avatar_path end;
+end $$;
+revoke all on function public.admin_edit_user(uuid, text, text, int, text, boolean) from public, anon;
+grant execute on function public.admin_edit_user(uuid, text, text, int, text, boolean) to authenticated;
+
+-- 9. Who blocked whom, and lifting a block. The person who made the block is always told.
+create or replace function public.admin_blocks(p_a uuid default null, p_b uuid default null) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform private.require_perm('users.moderate');
+  return (select coalesce(jsonb_agg(x), '[]') from (
+    select b.blocker_id, p.display_name as blocker, b.blocked_id, q.display_name as blocked, b.created_at,
+      (select count(*) from public.reports r where r.reporter_id = b.blocker_id and r.reported_id = b.blocked_id and r.status <> 'dismissed') as reports
+    from public.blocks b join public.profiles p on p.id = b.blocker_id join public.profiles q on q.id = b.blocked_id
+    where p_a is null or (p_b is null and p_a in (b.blocker_id, b.blocked_id)) or (b.blocker_id = p_a and b.blocked_id = p_b) or (b.blocker_id = p_b and b.blocked_id = p_a)
+    order by b.created_at desc limit 300) x);
+end $$;
+create or replace function public.admin_unblock(p_blocker uuid, p_blocked uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare v_name text;
+begin
+  perform private.require_perm('users.moderate');
+  delete from public.blocks where blocker_id = p_blocker and blocked_id = p_blocked; if not found then perform private.fail('NOT_FOUND'); end if;
+  select display_name into v_name from public.profiles where id = p_blocked;
+  perform private.notify(p_blocker, 'account', 'Our team lifted one of your blocks', 'You may meet ' || coalesce(v_name, 'that person') || ' again. You can block them again in a chat at any time, and write to support if this is wrong.', '/support/');
+  perform private.audit('user.unblock', 'user', p_blocker::text, jsonb_build_object('blocked', p_blocked, 'blocked_name', v_name));
+end $$;
+revoke all on function public.admin_blocks(uuid, uuid), public.admin_unblock(uuid, uuid) from public, anon;
+grant execute on function public.admin_blocks(uuid, uuid), public.admin_unblock(uuid, uuid) to authenticated;
+
 notify pgrst, 'reload schema';
 select 'OK: the Live Center tools are ready' as result;

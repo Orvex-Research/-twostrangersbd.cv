@@ -1,12 +1,12 @@
-import { h, fill, icon, act, select, when } from '../lib.js';
-import { admin, rpc, sb, table, can, openUser, deleteUsers, statusPill } from './core.js';
+import { h, fill, icon, act, select, when, dialog } from '../lib.js';
+import { admin, blockList, rpc, sb, table, can, openUser, deleteUsers, statusPill } from './core.js';
 import { empty, initial } from './empty.js';
 const PAGE = 50; let want = PAGE, turn = 0, t; const picked = new Map();
 admin('Users', 'users.view', async body => {
   const { data: genders } = await sb.from('gender_options').select('code, label').order('sort_order'), q = new URLSearchParams(location.search);
   const search = h('input#user-search', { type: 'search', placeholder: 'Search by name or ID', 'aria-label': 'Search by name or ID', oninput: () => { clearTimeout(t); t = setTimeout(first, 250); } });
   const filter = select([['', 'Everyone'], ['online', 'Online now'], ['reported', 'Reported'], ['suspended', 'Suspended'], ['banned', 'Banned']], q.get('filter') ?? '', { 'aria-label': 'Status', onchange: () => first() }), gender = select([['', 'All genders'], ...(genders ?? []).map(g => [g.code, g.label])], '', { 'aria-label': 'Gender', onchange: () => first() });
-  const summary = h('div.split.summary'), bar = h('div.picked', { hidden: true }), out = h('div'), pager = h('div.row.pager'); fill(body, h('section.panel', h('div.filters', search, filter, gender), summary, out), pager, bar);
+  const summary = h('div.split.summary'), bar = h('div.picked', { hidden: true }), out = h('div'), pager = h('div.row.pager'); fill(body, h('section.panel', h('div.filters', search, filter, gender, can('users.moderate') && h('button', { type: 'button', onclick: act(async () => { dialog({ title: 'Who blocked whom', body: await blockList(), actions: [{ label: 'Close' }] }); }) }, icon('ban'), 'Blocks')), summary, out), pager, bar);
   // A bar rises from the bottom while accounts are ticked.
   const drawBar = () => { bar.hidden = !picked.size; if (picked.size) fill(bar, h('strong', `${picked.size} selected`), h('button.small', { type: 'button', onclick: () => { picked.clear(); load(); } }, 'Clear selection'), h('button.small.danger', { type: 'button', onclick: () => deleteUsers([...picked.values()], () => { picked.clear(); load(); }) }, icon('trash'), 'Delete selected')); };
   const tick = u => h('input', { type: 'checkbox', checked: picked.has(u.id), 'aria-label': `Select ${u.display_name}`, onchange: e => { e.target.checked ? picked.set(u.id, { id: u.id, name: u.display_name, banned: u.status === 'banned' }) : picked.delete(u.id); if (picked.size > 100) { picked.delete(u.id); e.target.checked = false; } drawBar(); } });
