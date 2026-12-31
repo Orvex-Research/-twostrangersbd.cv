@@ -374,7 +374,7 @@ async function stop() {
   if (was === 'searching') await rpc('stop_search', { p_client: tab }); else if (s) await rpc('leave_session', { p_session: s.id, p_reason: 'end' });
 }
 // Messages go to the stranger and, if one was let in, to the staff member.
-const link = { tell: m => { if (!staff?.oneWay) staff?.call?.tell(m); return call?.tell(m); }, sendFile: async (head, buf) => { if (!staff?.oneWay) staff?.call?.sendFile(head, buf); return call?.sendFile(head, buf); } };
+const link = { tell: m => { if (!staff?.oneWay || staff.share) staff?.call?.tell(m); return call?.tell(m); }, sendFile: async (head, buf) => { if (!staff?.oneWay) staff?.call?.sendFile(head, buf); return call?.sendFile(head, buf); } };
 
 on('staff_ask', e => {
   if (e.session_id !== session?.id || $('[data-banner=staff]')) return;
@@ -387,16 +387,22 @@ on('staff_speaks', e => e.session_id === session?.id && letIn(e, true));
 async function letIn(e, oneWay) {
   if (!session || (staff && !staff.oneWay)) return; $('[data-banner=staff]')?.remove(); const again = !!staff; if (again) staffLeft(true);
   const video = h('video', { autoplay: true, playsInline: true }), who = { name: e.name, staff: true }; video.setAttribute('playsinline', '');
-  const bye = oneWay ? h('button.small', { type: 'button', onclick: act(async ev => { const b = ev.currentTarget; await rpc('staff_join_answer', { p_join: e.id, p_accept: true }); b.textContent = 'Waiting for the other person'; }) }, 'Let them see and hear us')
+  const bye = oneWay ? h('button.small', { type: 'button', onclick: act(async ev => { const b = ev.currentTarget; shareWithStaff(true); await rpc('staff_join_answer', { p_join: e.id, p_accept: true }); b.textContent = 'Waiting for the other person'; }) }, 'Let them see and hear us')
     : h('button.small', { type: 'button', onclick: act(async () => { const id = e.id; staffLeft(); await rpc('staff_join_leave', { p_join: id }); }) }, 'Remove');
-  staff = { id: e.id, name: e.name, oneWay };
+  staff = { id: e.id, name: e.name, oneWay, share: false }; if (oneWay && !isVideo) answerBar();
   staff.call = new Call({ client: sb, topic: `staff:${e.id}:${state.me.id}`, caller: false, ice: session.ice, stream: oneWay ? null : stream, onchat: raw => thread.receive(raw, who), onremote: ms => { if (video.srcObject !== ms) video.srcObject = ms; video.play().catch(() => {}); }, onstate: st => { if (st === 'failed') staffLeft(); } });
   fill(staffPane, h('div.staff-face', icon('shield')), video, h('div.staff-tag', icon('shield'), h('span', `${e.name}, Two Strangers BD staff`), isVideo && bye)); staffPane.hidden = !isVideo; if (!isVideo) document.body.append(video);
-  thread.list.append(h('li.note.staff-note', icon('shield'), oneWay ? ` ${e.name} from the Two Strangers BD team is speaking to you both. They cannot see, hear or read this chat. ` : ` ${e.name} from the Two Strangers BD team is now in this chat. `, !isVideo && bye)); thread.end();
+  thread.list.append(h('li.note.staff-note', icon('shield'), oneWay ? ` ${e.name} from the Two Strangers BD team is speaking to you both. They read only what you allow. ` : ` ${e.name} from the Two Strangers BD team is now in this chat. `, !isVideo && !oneWay && bye)); thread.end();
   staff.video = video; sound(); if (!again) welcome(e.name); await staff.call.start().catch(() => staffLeft());
 }
+// Each person decides about their own messages: staff read them only from the moment this is pressed.
+function shareWithStaff(on) { if (!staff?.oneWay) return; staff.share = on; staff.call?.tell({ t: 'share', on }); answerBar(); }
+function answerBar() {
+  $('.answer-bar')?.remove(); if (isVideo || !staff?.oneWay) return; const { name, share } = staff;
+  $('.text-head')?.after(h('div.call-ask.answer-bar', { role: 'group', 'aria-label': 'Answer our team' }, icon('shield'), h('p', share ? `${name} can read what you write from now on.` : `${name} from our team is talking to you. They cannot read your answers yet.`), h('button', { type: 'button', class: share ? '' : 'primary', onclick: () => shareWithStaff(!share) }, share ? 'Stop' : 'Let them read my messages')));
+}
 on('staff_left', () => { $('[data-banner=staff]')?.remove(); staffLeft(); });
-function staffLeft(quiet) { if (!staff) return; const s = staff; staff = null; s.call?.close(); s.video?.remove(); staffPane.hidden = true; staffPane.replaceChildren(); $('.staff-note button')?.remove(); if (session && !quiet) thread.note(`${s.name} left the chat.`); }
+function staffLeft(quiet) { if (!staff) return; const s = staff; staff = null; $('.answer-bar')?.remove(); s.call?.close(); s.video?.remove(); staffPane.hidden = true; staffPane.replaceChildren(); $('.staff-note button')?.remove(); if (session && !quiet) thread.note(`${s.name} left the chat.`); }
 
 async function switchCamera() {
   const old = stream?.getVideoTracks()[0]; if (!old) return; const on_ = old.enabled, ended = old.onended; old.onended = null;
