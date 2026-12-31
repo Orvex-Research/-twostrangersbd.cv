@@ -35,8 +35,10 @@ export class Thread {
   setSharing({ photo, voice }) { this.share = { photo, voice: voice && !!window.MediaRecorder }; this.photoBtn.hidden = !photo; this.voiceBtn.hidden = !this.share.voice; }
   clear() { this.stopVoice(false); this.history = []; this.items.clear(); this.cancel(); this.sent = []; this.sources.clear(); this.list.replaceChildren(); this.urls.splice(0).forEach(u => URL.revokeObjectURL(u)); this.showTyping(false); this.link = null; }
   // Three questions to break the ice, until someone has written.
-  suggest() { this.starters.replaceChildren(...[...STARTERS].sort(() => Math.random() - .5).slice(0, 3).map(q => h('button', { type: 'button', onclick: act(async () => { this.input.value = q; await this.send(); }) }, q))); this.starters.hidden = this.history.length > 0; }
-  open(link) { this.link = link; this.form.hidden = false; this.input.disabled = false; this.hint.hidden = true; }
+  suggest() { this.starters.replaceChildren(...[...STARTERS].sort(() => Math.random() - .5).slice(0, 3).map(q => h('button', { type: 'button', onclick: act(async () => { this.input.value = q; await this.send(); }) }, q))); this.starters.hidden = !!this.locked || this.history.length > 0; }
+  open(link) { this.link = link; this.gate(); }
+  // A reason in `locked` keeps the person from writing while the chat goes on.
+  gate() { if (!this.link) return; const l = this.locked; if (l) { this.cancel(); this.stopVoice(false); } this.form.hidden = this.input.disabled = !!l; this.starters.hidden ||= !!l; this.hint.textContent = l ?? ''; this.hint.hidden = !l; }
   close(text) { this.cancel(); this.starters.hidden = true; this.stopVoice(false); this.link = null; this.showTyping(false); this.form.hidden = this.input.disabled = true; this.hint.textContent = text; this.hint.hidden = !text; }
 
   // The other browser is not trusted: size, rate, type and shape are checked here.

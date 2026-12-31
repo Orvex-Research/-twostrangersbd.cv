@@ -2,7 +2,7 @@
 import { h, fill, icon, $, act, toast, confirmBox, dialog, duration } from './lib.js';
 import { sb, state, on, rpc, beacon, prefs } from './api.js';
 import { byName } from './countries.js';
-import { page, avatar, ensureProfile, seekPicker, reportDialog, supportBanner, mark, showOnline } from './layout.js';
+import { page, avatar, ensureProfile, seekPicker, reportDialog, supportBanner, welcome, mark, showOnline } from './layout.js';
 import { Call, openCamera, otherCamera, cameraCount, stopStream } from './rtc.js';
 import { Thread } from './chat.js';
 import { share } from './share.js';
@@ -29,21 +29,52 @@ const thread = new Thread();
 const btn = (ic, label, fn, cls = '') => h('button.control', { type: 'button', class: cls, onclick: act(fn), 'aria-label': label, title: label }, icon(ic), h('span', label));
 const c = {
   mic: btn('mic', 'Mute', () => flip('audio')), cam: btn('video', 'Camera off', () => flip('video')),
+  spk: btn('speaker', 'Sound off', () => { own.quiet = !own.quiet; if (!own.quiet && !own.volume) own.volume = 60; prefs.set('volume', own.volume); sound(); }),
   next: btn('next', 'Next', () => next(), 'go'), stop: btn('end', 'End', () => stop(), 'stop'),
   chat: btn('text', 'Chat', () => toggleChat(), 'chat-toggle'),
-  report: btn('flag', 'Report', () => { const s = session ?? last; if (s) reportDialog(s.conversation_id, s.peer.display_name, session ? thread.history : s.history, blocked => blocked && leave('skip', true), ['connecting', 'connected'].includes(phase) && (() => rpc('ask_staff_help', { p_session: session.id }))); }),
+  report: btn('flag', 'Report', () => { const s = session ?? last; if (s) reportDialog(s.conversation_id, s.peer.display_name, session ? thread.history : s.history, blocked => blocked && leave('skip', true)); }),
   block: btn('block', 'Block', () => session && confirmBox(`Block ${session.peer.display_name}?`, 'This ends the chat and you will not be matched again.', 'Block', async () => { await rpc('block_peer', { p_conversation: session.conversation_id }); ended('blocked'); })),
 };
+// The sound of the other person: on or off, and how loud.
+const own = { quiet: false, volume: prefs.get('volume', 100) || 100, held: false };
+const volume = h('input', { type: 'range', min: 0, max: 100, step: 5, 'aria-label': 'Volume', oninput: e => { own.volume = +e.target.value; own.quiet = !own.volume; prefs.set('volume', own.volume); sound(); } });
+function sound() {
+  const off = own.quiet || !own.volume; remote.muted = own.held || off; remote.volume = own.volume / 100; if (staff?.video) { staff.video.muted = off; staff.video.volume = own.volume / 100; }
+  volume.value = off ? 0 : own.volume; const l = off ? 'Sound on' : 'Sound off'; c.spk.classList.toggle('off', off); c.spk.setAttribute('aria-pressed', off); c.spk.setAttribute('aria-label', l); c.spk.title = l; fill(c.spk, icon(off ? 'quiet' : 'speaker'), h('span', l)); tellState();
+}
+// What our team allows this person to use. Staff can change it during a chat, and the person is always told.
+let ctl = { chat: true, photo: true, voice: true, mic: true, cam: true };
+const NAMES = { chat: 'writing in chats', photo: 'sending photos', voice: 'voice messages', mic: 'your microphone', cam: 'your camera' };
+function applyControls() {
+  const s = state.boot.settings; thread.setSharing({ photo: (isVideo ? s.photo_in_video ?? s.photo_sharing_enabled : s.photo_sharing_enabled) && ctl.photo, voice: (isVideo ? s.voice_in_video ?? s.voice_notes_enabled : s.voice_notes_enabled) && canSpeak() && ctl.voice && ctl.mic });
+  if (!ctl.voice || !ctl.mic) thread.stopVoice(false);
+  thread.locked = ctl.chat ? null : 'Our team has switched off writing for you. You can ask why on the Support page.'; thread.gate(); syncDevices();
+}
+function setControls(v) { if (!v) return; ctl = { ...ctl, ...v }; applyControls(); }
+on('controls', e => { setControls(e.controls); toast(e.on ? `Our team switched on ${NAMES[e.key]} for you.${['mic', 'cam'].includes(e.key) && isVideo ? ' Press the button when you want to use it.' : ''}` : `Our team switched off ${NAMES[e.key]} for you.`, e.on ? '' : 'bad'); });
+on('speaker', e => { own.quiet = !e.volume; if (e.volume) own.volume = e.volume; prefs.set('volume', own.volume); sound(); toast(e.volume ? `Our team set your sound to ${e.volume}%.` : 'Our team switched off your sound. Press Sound on to hear again.'); });
+// Staff can only ask: the microphone or camera opens when the person presses the button.
+on('device_ask', e => {
+  const kind = e.kind === 'mic' ? 'audio' : 'video', live = () => stream?.getTracks().some(t => t.kind === kind && t.enabled); if (!isVideo || !stream?.getTracks().some(t => t.kind === kind) || live() || $('[data-banner=device]')) return;
+  const b = supportBanner('device', `${e.name} asks you to turn on ${NAMES[e.kind]}.`, [h('button.primary', { type: 'button', onclick: () => { b.remove(); if (!live()) flip(kind); } }, 'Turn on'), h('button.ghost', { type: 'button', onclick: () => b.remove() }, 'Not now')]);
+});
+// Lets staff see whether sound, microphone and camera are on when someone needs help.
+let told = '', tellTimer, model = null;
+const devices = () => isVideo && stream ? { mic: stream.getAudioTracks().some(t => t.enabled), cam: stream.getVideoTracks().some(t => t.enabled), volume: own.quiet ? 0 : own.volume } : {};
+function tellState() { clearTimeout(tellTimer); tellTimer = setTimeout(async () => { if (!state.me) return; const s = JSON.stringify(devices()); if (s === told) return; told = s; rpc('my_state', { p_model: model, p_state: devices() }).then(setControls, () => {}); }, 900); }
+async function firstState() { model = await navigator.userAgentData?.getHighEntropyValues?.(['model']).then(x => x.model || null, () => null) ?? null; told = JSON.stringify(devices()); await rpc('my_state', { p_model: model, p_state: devices() }).then(setControls, () => {}); }
+on('resync', firstState);
+
 const IDLE = 'Messages go straight to the other person and are never saved.';
 const chatBadge = h('span.badge', { hidden: true }); c.chat.append(chatBadge);
 const autoBox = h('input#auto-next', { type: 'checkbox', checked: auto, onchange: e => { auto = e.target.checked; prefs.set('auto-' + mode, auto); } });
-const controls = h('div.controls', { role: 'toolbar', 'aria-label': 'Chat controls' }, isVideo && [c.mic, c.cam], c.next, c.stop, isVideo && c.chat, c.report, c.block);
+const controls = h('div.controls', { role: 'toolbar', 'aria-label': 'Chat controls' }, isVideo && [c.mic, c.cam, h('div.speaker', c.spk, h('div.volume', volume))], c.next, c.stop, isVideo && c.chat, c.report, c.block);
 const autoLabel = h('label.check.auto', autoBox, h('span', 'Find the next person automatically'));
 
 page({ identity: true, render(main) {
   seeking = state.seeking;
   const s = state.boot.settings;
-  thread.setSharing({ photo: isVideo ? s.photo_in_video ?? s.photo_sharing_enabled : s.photo_sharing_enabled, voice: (isVideo ? s.voice_in_video ?? s.voice_notes_enabled : s.voice_notes_enabled) && canSpeak() });
+  applyControls(); sound(); firstState();
   if (s.nudity_guard) thread.photoCheck = looksBare; thread.micTrack = () => stream?.getAudioTracks()[0];
   if (s.word_filter_enabled) thread.filter = { list: s.bad_words, hit: async word => { const x = await rpc('filter_hit', { p_word: word }); return x.blocked ? null : x.left === 0 ? `That word is not allowed. The next time blocks you for ${s.word_filter_minutes} minutes.` : 'That word is not allowed, so the message was not sent.'; } };
   noChat = isVideo && s.chat_in_video === false; document.body.classList.toggle('no-chat', noChat); c.chat.hidden = noChat;
@@ -88,7 +119,7 @@ on('peer_away', e => e.session_id === session?.id && peerAway());
 // Browsers may refuse sound until the page is touched, as after a reload.
 function playRemote(ms) {
   if (remote.srcObject !== ms) remote.srcObject = ms;
-  remote.play().catch(e => { if (e.name !== 'NotAllowedError') return; remote.muted = true; remote.play().catch(() => {}); toast('Tap anywhere to hear them.'); addEventListener('pointerdown', () => { remote.muted = false; }, { once: true }); });
+  remote.play().catch(e => { if (e.name !== 'NotAllowedError') return; own.held = true; sound(); remote.play().catch(() => {}); toast('Tap anywhere to hear them.'); addEventListener('pointerdown', () => { own.held = false; sound(); }, { once: true }); });
 }
 
 // A tall phone picture in a wide window (or the reverse) would be cut and enlarged until it
@@ -354,7 +385,7 @@ on('staff_joined', e => letIn(e, false));
 // Staff may speak to a chat at once. Nothing goes back to them unless both people choose to.
 on('staff_speaks', e => e.session_id === session?.id && letIn(e, true));
 async function letIn(e, oneWay) {
-  if (!session || (staff && !staff.oneWay)) return; $('[data-banner=staff]')?.remove(); if (staff) staffLeft(true);
+  if (!session || (staff && !staff.oneWay)) return; $('[data-banner=staff]')?.remove(); const again = !!staff; if (again) staffLeft(true);
   const video = h('video', { autoplay: true, playsInline: true }), who = { name: e.name, staff: true }; video.setAttribute('playsinline', '');
   const bye = oneWay ? h('button.small', { type: 'button', onclick: act(async ev => { const b = ev.currentTarget; await rpc('staff_join_answer', { p_join: e.id, p_accept: true }); b.textContent = 'Waiting for the other person'; }) }, 'Let them see and hear us')
     : h('button.small', { type: 'button', onclick: act(async () => { const id = e.id; staffLeft(); await rpc('staff_join_leave', { p_join: id }); }) }, 'Remove');
@@ -362,8 +393,7 @@ async function letIn(e, oneWay) {
   staff.call = new Call({ client: sb, topic: `staff:${e.id}:${state.me.id}`, caller: false, ice: session.ice, stream: oneWay ? null : stream, onchat: raw => thread.receive(raw, who), onremote: ms => { if (video.srcObject !== ms) video.srcObject = ms; video.play().catch(() => {}); }, onstate: st => { if (st === 'failed') staffLeft(); } });
   fill(staffPane, h('div.staff-face', icon('shield')), video, h('div.staff-tag', icon('shield'), h('span', `${e.name}, Two Strangers BD staff`), isVideo && bye)); staffPane.hidden = !isVideo; if (!isVideo) document.body.append(video);
   thread.list.append(h('li.note.staff-note', icon('shield'), oneWay ? ` ${e.name} from the Two Strangers BD team is speaking to you both. They cannot see, hear or read this chat. ` : ` ${e.name} from the Two Strangers BD team is now in this chat. `, !isVideo && bye)); thread.end();
-  if (oneWay) toast(`${e.name} from the Two Strangers BD team is speaking to you both.`);
-  staff.video = video; await staff.call.start().catch(() => staffLeft());
+  staff.video = video; sound(); if (!again) welcome(e.name); await staff.call.start().catch(() => staffLeft());
 }
 on('staff_left', () => { $('[data-banner=staff]')?.remove(); staffLeft(); });
 function staffLeft(quiet) { if (!staff) return; const s = staff; staff = null; s.call?.close(); s.video?.remove(); staffPane.hidden = true; staffPane.replaceChildren(); $('.staff-note button')?.remove(); if (session && !quiet) thread.note(`${s.name} left the chat.`); }
@@ -377,11 +407,12 @@ async function switchCamera() {
 }
 function teardown() { callEnd(); clearTimeout(offerTimer); clearTimeout(veil.timer); clearTimeout(away); away = null; floats.replaceChildren(); clearTimeout(softTimer); backdrop.hidden = true; staffLeft(); $('[data-banner=staff]')?.remove(); clearInterval(poll); clearInterval(ping); clearTimeout(retry); call?.close(); call = null; remote.srcObject = null; remote.classList.remove('off'); delete peerNote.dataset.media; }
 
-function flip(kind) { if (!stream) return; if (call?.toggle) call.toggle(kind); else stream.getTracks().filter(t => t.kind === kind).forEach(t => { t.enabled = !t.enabled; }); syncDevices(); }
+function flip(kind) { if (!stream || !ctl[kind === 'audio' ? 'mic' : 'cam']) return; if (call?.toggle) call.toggle(kind); else stream.getTracks().filter(t => t.kind === kind).forEach(t => { t.enabled = !t.enabled; }); syncDevices(); }
 function syncDevices() {
+  { let cut = false; for (const t of stream?.getTracks() ?? []) if (t.enabled && !ctl[t.kind === 'audio' ? 'mic' : 'cam']) { t.enabled = false; cut = true; } if (cut) { call?.announce?.(); staff?.call?.announce?.(); } }
   const live = k => stream?.getTracks().some(t => t.kind === k && t.enabled);
   const set = (b, off, icOn, icOff, a, z) => { b.classList.toggle('off', off); b.setAttribute('aria-pressed', off); b.setAttribute('aria-label', off ? z : a); b.title = off ? z : a; b.replaceChildren(icon(off ? icOff : icOn), h('span', off ? z : a)); };
-  c.mic.disabled = !stream?.getAudioTracks().length; c.cam.disabled = !stream?.getVideoTracks().length;
+  c.mic.disabled = !ctl.mic || !stream?.getAudioTracks().length; c.cam.disabled = !ctl.cam || !stream?.getVideoTracks().length; tellState();
   set(c.mic, !live('audio'), 'mic', 'micoff', 'Mute', 'Unmute'); set(c.cam, !live('video'), 'video', 'camoff', 'Camera off', 'Camera on'); local.classList.toggle('off', !live('video')); fill(youBlank, avatar(state.me, 'big'), h('span', stream && !stream.getVideoTracks().length ? 'No camera' : 'Camera off'));
 }
 function toggleChat(v = !document.body.classList.contains('chat-open')) { document.body.classList.toggle('chat-open', v); thread.visible = v || innerWidth >= 900; if (v) { unread = 0; chatBadge.hidden = true; thread.read(); thread.input.focus(); } }

@@ -12,7 +12,7 @@ export async function rpc(name, args) { const { data, error } = await sb.rpc(nam
 export const me = { permissions: [] };
 export const can = p => me.permissions.includes(p);
 export const ROLES = { owner: 'Owner Admin', super_admin: 'Super Admin', moderator: 'Moderator', support: 'Support Admin' };
-const NAV = [['/admin/', 'Dashboard', 'grid', 'live.view'], ['/admin/live/', 'Live Center', 'live', 'live.view'], ['/admin/users/', 'Users', 'user', 'users.view'], ['/admin/reports/', 'Reports', 'flag', 'reports.manage'], ['/admin/support/', 'Support inbox', 'text', 'support.handle'],
+const NAV = [['/admin/', 'Dashboard', 'grid', 'live.view'], ['/owner/', 'Control room', 'shield', 'live.view'], ['/admin/live/', 'Live Center', 'live', 'live.view'], ['/admin/users/', 'Users', 'user', 'users.view'], ['/admin/reports/', 'Reports', 'flag', 'reports.manage'], ['/admin/support/', 'Support inbox', 'text', 'support.handle'],
   ['/admin/matching/', 'Gender and matching', 'match', 'matching.manage'], ['/admin/countries/', 'Country blocking', 'globe', 'countries.manage'], ['/admin/ips/', 'IP blocks', 'ban', 'users.ban'], ['/admin/roles/', 'Admin roles', 'key', 'staff.assign'], ['/admin/logs/', 'Activity log', 'log', 'audit.view'], ['/admin/appearance/', 'Appearance', 'palette', 'settings.manage'], ['/admin/ads/', 'Ads', 'ads', 'settings.manage'], ['/admin/branding/', 'Branding', 'photo', 'settings.manage'], ['/admin/settings/', 'Settings', 'gear', 'settings.manage']];
 
 function modeButton() {
@@ -113,8 +113,8 @@ export function blockIp(ip = '', done) {
   dialog({ title: 'Block an IP address', body: h('div.form', h('p', 'Everyone on this address loses access and their chats end. Mobile networks share one address between many people, so prefer a short time.'), field('Address or range', net), field('For how long', hours), field('Reason', why)), actions: [{ label: 'Cancel' }, { label: 'Block', cls: 'danger', run: async () => { await rpc('admin_set_ip', { p_network: net.value.trim(), p_blocked: true, p_reason: why.value, p_hours: hours.value ? +hours.value : null }); toast('Blocked.'); done?.(); } }] });
 }
 export const nudge = id => h('button', { type: 'button', onclick: act(async () => { await rpc('admin_nudge', { p_user: id, p_mode: 'video' }); toast('They were invited to start a video chat.'); }) }, 'Suggest a video chat');
-export function inviteUser(id, name, done) {
-  const kind = select([['text', 'Text chat'], ['video', 'Video call']], 'text', { id: 'i-kind' }), message = h('textarea#i-message', { rows: 3, maxlength: 1000 });
+export function inviteUser(id, name, done, start = 'text') {
+  const kind = select([['text', 'Text chat'], ['video', 'Video call']], start, { id: 'i-kind' }), message = h('textarea#i-message', { rows: 3, maxlength: 1000 }); message.value = `Hi, I am ${me.display_name} from the Two Strangers BD team. Is everything working well for you?`;
   dialog({ title: `Invite ${name} to talk with you`, body: h('div.form', h('p', 'They see an official invitation with your name and can accept or decline. A chat with a stranger is not interrupted. A declined invitation cannot be repeated for 24 hours.'), field('How', kind), field('Message', message, 'Say who you are and why you are writing.')), actions: [{ label: 'Cancel' }, { label: 'Send invitation', cls: 'primary', run: async () => { await rpc('admin_support_invite', { p_user: id, p_subject: 'Message from the Two Strangers BD team', p_message: message.value, ...(kind.value === 'video' ? { p_kind: 'video' } : {}) }); toast('Invitation sent. The conversation opens in Support inbox if they accept.'); done?.(); } }] });
 }
 export function settingRow(s, onsaved) {

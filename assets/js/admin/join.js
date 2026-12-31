@@ -11,7 +11,7 @@ admin('Live chat', 'users.moderate', async body => {
   id = await rpc(q.has('speak') ? 'admin_speak' : 'admin_join_ask', { p_session: q.get('s') });
   const leave = async () => { stop(); await rpc('staff_join_leave', { p_join: id }).catch(() => {}); done('You left the chat.'); };
   const cut = async () => { stop(); await rpc('admin_end_session', { p_session: q.get('s'), p_reason: 'Ended by staff during a live intervention' }); done('The chat was ended for both people.'); };
-  const done = text => { stop(); fill(panel, h('h2', text), h('a.button.primary', { href: '/admin/live/' }, 'Back to Live Center')); };
+  const done = text => { stop(); fill(panel, h('h2', text), h('a.button.primary', { href: q.get('from') === 'owner' ? '/owner/' : '/admin/live/' }, q.get('from') === 'owner' ? 'Back to Control room' : 'Back to Live Center')); };
   const waiting = s => fill(panel, h('h2', 'Waiting for both people to agree'), h('p', `${s.people.map(p => p.display_name).join(' and ')} have been asked. ${s.agreed} of 2 agreed so far.`), h('p', h('small', 'They see your name and that you are Two Strangers BD staff. You join only if both say yes.')), h('button', { type: 'button', onclick: act(leave) }, 'Cancel'));
   const check = async () => {
     const s = await rpc('admin_join_state', { p_join: id }).catch(() => null); if (!s) return;

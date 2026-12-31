@@ -187,5 +187,116 @@ end $$;
 revoke all on function public.admin_blocks(uuid, uuid), public.admin_unblock(uuid, uuid) from public, anon;
 grant execute on function public.admin_blocks(uuid, uuid), public.admin_unblock(uuid, uuid) to authenticated;
 
+-- 10. The control room (/owner/): what one person may use in chats, and how their device is doing.
+create table if not exists private.user_controls (
+  user_id uuid primary key references public.profiles (id) on delete cascade,
+  chat boolean not null default true, photo boolean not null default true, voice boolean not null default true,
+  mic boolean not null default true, cam boolean not null default true, updated_at timestamptz not null default now()
+);
+create table if not exists private.user_live (
+  user_id uuid primary key references public.profiles (id) on delete cascade,
+  model text, state jsonb not null default '{}', at timestamptz not null default now()
+);
+revoke all on private.user_controls, private.user_live from public, anon, authenticated;
+create or replace function private.controls_of(p_user uuid) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('chat', coalesce(c.chat, true), 'photo', coalesce(c.photo, true), 'voice', coalesce(c.voice, true), 'mic', coalesce(c.mic, true), 'cam', coalesce(c.cam, true))
+  from (select 1) one left join private.user_controls c on c.user_id = p_user $$;
+-- The page tells which phone it runs on and whether microphone, camera and sound are on. It gets back what is allowed.
+create or replace function public.my_state(p_model text default null, p_state jsonb default null) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare v_state jsonb := case when jsonb_typeof(p_state) = 'object' then jsonb_strip_nulls(jsonb_build_object(
+    'mic', case when jsonb_typeof(p_state -> 'mic') = 'boolean' then p_state -> 'mic' end, 'cam', case when jsonb_typeof(p_state -> 'cam') = 'boolean' then p_state -> 'cam' end,
+    'volume', case when p_state ->> 'volume' ~ '^[0-9]{1,3}$' then least((p_state ->> 'volume')::int, 100) end)) end;
+begin
+  if not exists (select 1 from public.profiles where id = auth.uid()) then perform private.fail('NO_PROFILE'); end if;
+  delete from private.user_live where at < now() - interval '30 days';
+  insert into private.user_live as l (user_id, model, state) values (auth.uid(), nullif(left(private.clean_text(coalesce(p_model, '')), 60), ''), coalesce(v_state, '{}'))
+    on conflict (user_id) do update set model = coalesce(excluded.model, l.model), state = case when v_state is null then l.state else v_state end, at = now();
+  return private.controls_of(auth.uid());
+end $$;
+create or replace function public.admin_people() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform private.require_perm('users.moderate');
+  return (select coalesce(jsonb_object_agg(s.user_id, private.controls_of(s.user_id) || jsonb_build_object('model', l.model, 'state', coalesce(l.state, '{}'))), '{}')
+    from public.user_presence s left join private.user_live l on l.user_id = s.user_id where s.last_seen_at > now() - interval '75 seconds');
+end $$;
+-- Switches one thing off or on for one person. It reaches their page at once, and the page tells them.
+create or replace function public.admin_control(p_user uuid, p_key text, p_on boolean) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare v jsonb;
+begin
+  perform private.require_perm('users.moderate');
+  if p_key is null or p_key not in ('chat', 'photo', 'voice', 'mic', 'cam') or p_on is null then perform private.fail('INVALID_REQUEST'); end if;
+  if not exists (select 1 from public.profiles where id = p_user) then perform private.fail('NOT_FOUND'); end if;
+  insert into private.user_controls (user_id) values (p_user) on conflict (user_id) do nothing;
+  execute format('update private.user_controls set %I = $1, updated_at = now() where user_id = $2', p_key) using p_on, p_user;
+  v := private.controls_of(p_user);
+  perform private.push(p_user, 'controls', jsonb_build_object('controls', v, 'key', p_key, 'on', p_on));
+  perform private.audit('user.control', 'user', p_user::text, jsonb_build_object('what', p_key, 'on', p_on));
+  return v;
+end $$;
+-- Sets how loud their page plays the other person. They can change it again.
+create or replace function public.admin_speaker(p_user uuid, p_volume int) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform private.require_perm('users.moderate');
+  if p_volume is null or p_volume not between 0 and 100 then perform private.fail('INVALID_REQUEST'); end if;
+  perform private.push(p_user, 'speaker', jsonb_build_object('volume', p_volume));
+  perform private.audit('user.speaker', 'user', p_user::text, jsonb_build_object('volume', p_volume));
+end $$;
+-- A microphone or camera is never opened from afar: the person is asked and presses the button.
+create or replace function public.admin_ask_device(p_user uuid, p_kind text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform private.require_perm('users.moderate');
+  perform private.rate_limit('ask_device', 30, 600);
+  if p_kind is null or p_kind not in ('mic', 'cam') then perform private.fail('INVALID_REQUEST'); end if;
+  perform private.push(p_user, 'device_ask', jsonb_build_object('kind', p_kind, 'name', private.staff_name()));
+  perform private.audit('user.ask_device', 'user', p_user::text, jsonb_build_object('what', p_kind));
+end $$;
+
+-- 11. Staff accounts are opened in the console, with a password the Owner chooses.
+create extension if not exists pgcrypto with schema extensions;
+create or replace function public.admin_create_staff(p_email text, p_password text, p_role text, p_name text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare v_id uuid := gen_random_uuid(); v_email text := lower(btrim(p_email));
+begin
+  perform private.require_perm('staff.assign');
+  perform private.rate_limit('create_staff', 10, 3600);
+  if v_email is null or v_email !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' or char_length(v_email) > 200 then perform private.fail('INVALID_EMAIL'); end if;
+  if p_password is null or char_length(p_password) < 10 or octet_length(p_password) > 72 then perform private.fail('WEAK_PASSWORD'); end if;
+  if exists (select 1 from auth.users where lower(email) = v_email) then perform private.fail('EMAIL_USED'); end if;
+  insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, is_anonymous, created_at, updated_at,
+      confirmation_token, recovery_token, email_change_token_new, email_change)
+    values ('00000000-0000-0000-0000-000000000000', v_id, 'authenticated', 'authenticated', v_email, extensions.crypt(p_password, extensions.gen_salt('bf', 10)), now(),
+      '{"provider":"email","providers":["email"]}', '{}', false, now(), now(), '', '', '', '');
+  insert into auth.identities (provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+    values (v_id::text, v_id, jsonb_build_object('sub', v_id::text, 'email', v_email, 'email_verified', true, 'phone_verified', false), 'email', null, now(), now());
+  -- Checks who may appoint whom, and undoes everything above if it says no.
+  perform public.admin_assign_role(v_email, p_role, p_name);
+end $$;
+create or replace function public.admin_staff_password(p_user uuid, p_password text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform private.require_perm('staff.assign');
+  if private.staff_role() <> 'owner' then perform private.fail('FORBIDDEN'); end if;
+  if not exists (select 1 from public.admin_roles where user_id = p_user) then perform private.fail('NOT_FOUND'); end if;
+  if p_password is null or char_length(p_password) < 10 or octet_length(p_password) > 72 then perform private.fail('WEAK_PASSWORD'); end if;
+  update auth.users set encrypted_password = extensions.crypt(p_password, extensions.gen_salt('bf', 10)), updated_at = now() where id = p_user;
+  if p_user <> auth.uid() then delete from auth.sessions where user_id = p_user; end if; -- signed out everywhere
+  perform private.audit('staff.password', 'staff', p_user::text);
+end $$;
+do $$
+declare f record;
+begin
+  for f in select p.oid::regprocedure as sig, n.nspname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where (n.nspname = 'private' and p.proname = 'controls_of') or (n.nspname = 'public' and p.proname in ('my_state', 'admin_people', 'admin_control', 'admin_speaker', 'admin_ask_device', 'admin_create_staff', 'admin_staff_password')) loop
+    execute format('revoke all on function %s from public, anon, authenticated', f.sig);
+    if f.nspname = 'public' then execute format('grant execute on function %s to authenticated', f.sig); end if;
+  end loop;
+end $$;
+
 notify pgrst, 'reload schema';
 select 'OK: the Live Center tools are ready' as result;
